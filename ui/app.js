@@ -997,7 +997,7 @@ function addParticularRow(partName = "", amt = "", autoFocus = true, ledgerId = 
     if (state.activeVoucherType === "Contra") {
       return state.ledgers.filter(l => l.group_name === "Bank Accounts" || l.group_name === "Cash-in-hand");
     }
-    return state.ledgers;
+    return state.ledgers.filter(l => l.group_name !== "Bank Accounts" && l.group_name !== "Cash-in-hand");
   }, (ledger) => {
     input.value = ledger.name;
     input.dataset.ledgerId = ledger.id;
