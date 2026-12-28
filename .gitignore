@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Personal financial databases, backups & per-company data (NEVER commit)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.bak
+backups/
+companies/
+activity_logs.json
+
+# Local XML/CSV data exports & snapshots
+*.xml
+*.csv
+!tests/**/*.xml
+!tests/**/*.csv
+
+# OS, editor & leftover recovery files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.recovered
+.vscode/
+.idea/
+
+# Separate mobile PWA repository (https://github.com/vaiswanara/em.git)
+mobile/
