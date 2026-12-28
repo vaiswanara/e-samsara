@@ -980,7 +980,7 @@ body {
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .table-toolbar {
@@ -1101,7 +1101,7 @@ body {
   border-radius: 8px;
   max-height: 240px;
   overflow-y: auto;
-  z-index: 1000;
+  z-index: 2000;
   display: none;
   box-shadow: var(--dropdown-shadow);
 }
