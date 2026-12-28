@@ -360,6 +360,8 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                     self.handle_ledger_monthly_summary(conn, query)
                 elif path == "/api/group-summary":
                     self.handle_group_summary(conn, query)
+                elif path == "/api/balance-sheet":
+                    self.handle_balance_sheet(conn, query)
                 elif path == "/api/cash-balance":
                     self.handle_get_cash_balance(conn, query)
                 elif path == "/api/cash-verifications":
@@ -1017,6 +1019,169 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
             }
         })
 
+
+    def handle_balance_sheet(self, conn, query):
+        """Return a classic Tally-style Balance Sheet (Liabilities vs Assets + P&L) as of `to_date`."""
+        to_date = (query.get("to_date", [""])[0] or "").strip()
+        if not valid_voucher_date(to_date):
+            to_date = "2099-12-31"
+
+        cur = conn.cursor()
+        group_rows = cur.execute("SELECT id, name, nature, parent_id FROM groups ORDER BY name").fetchall()
+        groups = {r["id"]: dict(r) for r in group_rows}
+
+        # Compute signed closing balance (Dr positive, Cr negative) for every ledger up to to_date.
+        ledger_rows = cur.execute(
+            """
+            SELECT l.id, l.name, l.group_id, l.opening_balance, l.opening_balance_type,
+                   COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN
+                       (CASE WHEN ve.entry_type = 'Dr' THEN ve.amount ELSE -ve.amount END)
+                   ELSE 0.0 END), 0.0) AS net_delta
+            FROM ledgers l
+            LEFT JOIN voucher_entries ve ON ve.ledger_id = l.id
+            LEFT JOIN vouchers v ON v.id = ve.voucher_id AND v.date <= ?
+            GROUP BY l.id
+            ORDER BY l.name
+            """,
+            (to_date,),
+        ).fetchall()
+
+        def root_group_id(gid):
+            seen = set()
+            curr = gid
+            while curr in groups and curr not in seen:
+                seen.add(curr)
+                parent_id = groups[curr]["parent_id"]
+                if not parent_id or parent_id not in groups:
+                    return curr
+                curr = parent_id
+            return gid
+
+        root_totals = {}
+        root_children = {}
+        total_income = 0.0
+        total_expense = 0.0
+
+        for lr in ledger_rows:
+            op = float(lr["opening_balance"] or 0.0)
+            if (lr["opening_balance_type"] or "Dr").upper() == "CR":
+                op = -op
+            signed = round(op + float(lr["net_delta"] or 0.0), 2)
+            gid = lr["group_id"]
+            grp = groups.get(gid)
+            if not grp:
+                continue
+            nature = grp["nature"]
+            if nature == "Income":
+                total_income += -signed
+                continue
+            if nature == "Expenses":
+                total_expense += signed
+                continue
+            if abs(signed) < 0.005:
+                continue
+            rid = root_group_id(gid)
+            root_totals[rid] = round(root_totals.get(rid, 0.0) + signed, 2)
+            sub_name = grp["name"]
+            bucket = root_children.setdefault(rid, {})
+            sub_entry = bucket.setdefault(sub_name, {"group_id": gid, "name": sub_name, "signed": 0.0, "ledgers": []})
+            sub_entry["signed"] = round(sub_entry["signed"] + signed, 2)
+            sub_entry["ledgers"].append({
+                "id": lr["id"],
+                "name": lr["name"],
+                "signed": signed,
+            })
+
+        liabilities = []
+        assets = []
+        for rid, signed_sum in sorted(root_totals.items(), key=lambda kv: groups[kv[0]]["name"].casefold()):
+            if abs(signed_sum) < 0.005:
+                continue
+            rgrp = groups[rid]
+            nature = rgrp["nature"]
+            sign_factor = -1.0 if nature == "Liabilities" else 1.0
+            amount = round(signed_sum * sign_factor, 2)
+            children = []
+            for sub in sorted(root_children.get(rid, {}).values(), key=lambda s: s["name"].casefold()):
+                sub_amt = round(sub["signed"] * sign_factor, 2)
+                if abs(sub_amt) < 0.005:
+                    continue
+                led_list = [
+                    {"id": ld["id"], "name": ld["name"], "amount": round(ld["signed"] * sign_factor, 2)}
+                    for ld in sub["ledgers"]
+                    if abs(ld["signed"]) >= 0.005
+                ]
+                children.append({
+                    "group_id": sub["group_id"],
+                    "name": sub["name"],
+                    "amount": sub_amt,
+                    "ledgers": led_list,
+                })
+            entry = {
+                "group_id": rid,
+                "name": rgrp["name"],
+                "amount": amount,
+                "children": children,
+            }
+            if nature == "Liabilities":
+                liabilities.append(entry)
+            else:
+                assets.append(entry)
+
+        # Current Period Profit & Loss (Income - Expenses)
+        current_pnl = round(total_income - total_expense, 2)
+        if abs(current_pnl) >= 0.005:
+            if current_pnl >= 0:
+                liabilities.append({
+                    "group_id": None,
+                    "name": "Profit & Loss A/c (Current Period)",
+                    "amount": current_pnl,
+                    "children": [],
+                    "is_pnl": True,
+                })
+            else:
+                assets.append({
+                    "group_id": None,
+                    "name": "Profit & Loss A/c (Deficit)",
+                    "amount": abs(current_pnl),
+                    "children": [],
+                    "is_pnl": True,
+                })
+
+        liab_total = round(sum(item["amount"] for item in liabilities), 2)
+        asset_total = round(sum(item["amount"] for item in assets), 2)
+        diff = round(asset_total - liab_total, 2)
+        if abs(diff) >= 0.01:
+            if diff > 0:
+                liabilities.append({
+                    "group_id": None,
+                    "name": "Diff. in Opening Balances",
+                    "amount": diff,
+                    "children": [],
+                    "is_diff": True,
+                })
+                liab_total = round(liab_total + diff, 2)
+            else:
+                assets.append({
+                    "group_id": None,
+                    "name": "Diff. in Opening Balances",
+                    "amount": abs(diff),
+                    "children": [],
+                    "is_diff": True,
+                })
+                asset_total = round(asset_total + abs(diff), 2)
+
+        self.send_json({
+            "as_of": to_date,
+            "liabilities": liabilities,
+            "assets": assets,
+            "liabilities_total": liab_total,
+            "assets_total": asset_total,
+            "current_pnl": current_pnl,
+            "total_income": round(total_income, 2),
+            "total_expense": round(total_expense, 2),
+            "difference": diff,
+        })
 
     def handle_group_summary(self, conn, query):
         group_id_param = query.get("group_id", [None])[0]

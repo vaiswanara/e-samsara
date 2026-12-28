@@ -67,6 +67,11 @@
           <span class="nav-text">Income &amp; Expenditure</span>
           <span class="key-badge">M</span>
         </button>
+        <button type="button" class="nav-item" data-action="open-balance-sheet" title="Balance Sheet (Alt+B)">
+          <span class="nav-icon">⚖️</span>
+          <span class="nav-text">Balance Sheet</span>
+          <span class="key-badge">Alt+B</span>
+        </button>
         <button type="button" class="nav-item" data-action="open-investments" title="Investments &amp; Fixed Deposits (I)">
           <span class="nav-icon">💼</span>
           <span class="nav-text">Investments &amp; FDs</span>
@@ -1717,6 +1722,90 @@
 </section>
 
         <!-- ========================================== -->
+        <!-- SCREEN: BALANCE SHEET -->
+        <section id="screen-balance-sheet" class="screen">
+          <div class="report-container full-width">
+            <div class="report-card">
+              <div class="report-toolbar wrap">
+                <div>
+                  <h2>Balance Sheet</h2>
+                  <span class="report-subtitle" id="bs-subtitle">Assets vs Liabilities &amp; Current Period Surplus / Deficit</span>
+                </div>
+                <div class="toolbar-right" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:12.5px;">
+                    <span class="form-label" style="margin:0;">As of:</span>
+                    <input type="date" id="bs-as-of" class="form-control" style="width:142px; padding:5px 8px;">
+                  </label>
+                  <button type="button" class="btn-secondary" id="bs-btn-refresh" style="padding:6px 12px; font-size:12.5px;">🔄 Refresh</button>
+                  <button type="button" class="btn-secondary" id="bs-btn-toggle-detail" style="padding:6px 12px; font-size:12.5px;">F1: Detailed</button>
+                  <button type="button" class="btn-secondary btn-report-export" id="bs-btn-csv" style="padding:6px 12px; font-size:12.5px;">↓ CSV</button>
+                  <button type="button" class="btn-secondary btn-report-export" id="bs-btn-pdf" style="padding:6px 12px; font-size:12.5px;">🖨️ PDF</button>
+                  <button type="button" class="window-close-btn" data-action="close-to-dashboard" title="Close (Esc)">&times;</button>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin:14px 0 18px;">
+                <div style="background:var(--bg-sidebar); border:1px solid var(--border-subtle); border-left:4px solid #6366f1; border-radius:10px; padding:12px 16px;">
+                  <div style="font-size:11px; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Liabilities</div>
+                  <div id="bs-kpi-liab" style="font-size:19px; font-weight:800; margin-top:4px;">₹0.00</div>
+                </div>
+                <div style="background:var(--bg-sidebar); border:1px solid var(--border-subtle); border-left:4px solid #0ea5e9; border-radius:10px; padding:12px 16px;">
+                  <div style="font-size:11px; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Assets</div>
+                  <div id="bs-kpi-asset" style="font-size:19px; font-weight:800; margin-top:4px;">₹0.00</div>
+                </div>
+                <div style="background:var(--bg-sidebar); border:1px solid var(--border-subtle); border-left:4px solid #16a34a; border-radius:10px; padding:12px 16px;">
+                  <div style="font-size:11px; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Current Period P&amp;L</div>
+                  <div id="bs-kpi-pnl" style="font-size:19px; font-weight:800; margin-top:4px;">₹0.00</div>
+                </div>
+                <div style="background:var(--bg-sidebar); border:1px solid var(--border-subtle); border-left:4px solid #f59e0b; border-radius:10px; padding:12px 16px;">
+                  <div style="font-size:11px; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Diff. in Opening Bal.</div>
+                  <div id="bs-kpi-diff" style="font-size:19px; font-weight:800; margin-top:4px;">₹0.00</div>
+                </div>
+              </div>
+
+              <div id="bs-status" role="status" style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;"></div>
+
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:start;">
+                <div class="table-container" style="border:1px solid var(--border-subtle); border-radius:10px; overflow:auto;">
+                  <table class="modern-table">
+                    <thead>
+                      <tr>
+                        <th>Liabilities</th>
+                        <th style="text-align:right; width:150px;">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bs-liab-tbody"></tbody>
+                    <tfoot>
+                      <tr style="font-weight:800; background:var(--bg-sidebar); border-top:2px solid var(--border-subtle);">
+                        <td>Total Liabilities</td>
+                        <td id="bs-liab-total" style="text-align:right;">₹0.00</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div class="table-container" style="border:1px solid var(--border-subtle); border-radius:10px; overflow:auto;">
+                  <table class="modern-table">
+                    <thead>
+                      <tr>
+                        <th>Assets</th>
+                        <th style="text-align:right; width:150px;">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bs-asset-tbody"></tbody>
+                    <tfoot>
+                      <tr style="font-weight:800; background:var(--bg-sidebar); border-top:2px solid var(--border-subtle);">
+                        <td>Total Assets</td>
+                        <td id="bs-asset-total" style="text-align:right;">₹0.00</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- SCREEN 14: LONG-TERM INCOME & RETIREMENT MATRIX -->
         <!-- ========================================== -->
         <section id="screen-projections" class="screen">
@@ -2958,6 +3047,7 @@
   <script src="tally-live.js?v=3"></script>
   <script src="inv-register.js?v=8"></script>
   <script src="report-export.js?v=1"></script>
+  <script src="balance-sheet.js?v=1"></script>
   <script src="app.js?v=20261228_02"></script>
 </body>
 </html>
