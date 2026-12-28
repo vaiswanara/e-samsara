@@ -478,7 +478,7 @@ function setupKeyboardShortcuts() {
       if (key === "I") { openInvestmentsScreen(); } else if (key === "Y") { openProjectionsScreen(); }
       else if (key === "U") { openBudgetsScreen(); }
       else if (key === "R") { openRecurringScreen(); }
-      else if (key === "B") { openBulkScreen(); }
+      else if (key === "E") { openBulkScreen(); }
       else if (key === "D") { openDayBookScreen(); }
       else if (key === "C") { openCashBankScreen(); }
       else if (key === "L") { openStatementScreen(); }
