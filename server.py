@@ -1128,6 +1128,15 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 assets.append(entry)
 
+        # Sort Assets: Investments before Current Assets (classic Tally order requested by user).
+        asset_order = {"investments": 0, "current assets": 1, "fixed assets": 2}
+        assets.sort(key=lambda item: (asset_order.get(item["name"].casefold(), 5), item["name"].casefold()))
+        # Inside Current Assets: Cash-in-hand before Bank Accounts.
+        ca_order = {"cash-in-hand": 0, "bank accounts": 1}
+        for item in assets:
+            if item["name"].casefold() == "current assets":
+                item["children"].sort(key=lambda sub: (ca_order.get(sub["name"].casefold(), 5), sub["name"].casefold()))
+
         # Current Period Profit & Loss (Income - Expenses)
         current_pnl = round(total_income - total_expense, 2)
         if abs(current_pnl) >= 0.005:

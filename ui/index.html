@@ -220,7 +220,29 @@
 
         <!-- SCREEN 1: Modern Dashboard -->
         <section id="screen-dashboard" class="screen">
-          
+
+          <!-- Alert & Sync Summary Card -->
+          <div id="dash-alert-summary" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; padding:12px 16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-left:4px solid #6366f1; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap; font-size:13px;">
+              <div>
+                <span style="color:var(--text-muted); font-weight:600;">Tally Sync:</span>
+                <strong id="das-pending" style="margin-left:4px; color:#16a34a;">✓ All synced</strong>
+              </div>
+              <div>
+                <span style="color:var(--text-muted); font-weight:600;">Investment Alerts (7d):</span>
+                <strong id="das-inv-alerts" style="margin-left:4px; color:var(--text-main);">0</strong>
+              </div>
+              <div>
+                <span style="color:var(--text-muted); font-weight:600;">Recurring Bills (Due):</span>
+                <strong id="das-rec-alerts" style="margin-left:4px; color:var(--text-main);">0</strong>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" id="das-btn-hub" style="padding:5px 11px; font-size:12px;">🔗 Sync Hub</button>
+              <button type="button" class="btn-secondary" id="das-btn-alerts" style="padding:5px 11px; font-size:12px;">🔔 Alerts</button>
+            </div>
+          </div>
+
           <!-- Key Metrics Row (4 Cards) -->
           <div class="metrics-grid">
             <div class="metric-card card-liquid">
@@ -3048,6 +3070,7 @@
   <script src="inv-register.js?v=8"></script>
   <script src="report-export.js?v=1"></script>
   <script src="balance-sheet.js?v=1"></script>
+  <script src="dashboard-alerts.js?v=1"></script>
   <script src="app.js?v=20261228_02"></script>
 </body>
 </html>
