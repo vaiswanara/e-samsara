@@ -365,6 +365,40 @@
     };
   }
 
+  async function loadProjPva() {
+    const yearSel = byId("proj-year-selector");
+    const year = yearSel?.value || String(new Date().getFullYear());
+    const yEl = byId("proj-pva-year");
+    const pEl = byId("proj-pva-projected");
+    const aEl = byId("proj-pva-actual");
+    const vEl = byId("proj-pva-variance");
+    const pctEl = byId("proj-pva-pct");
+    if (!pEl || !aEl || !vEl) return;
+    try {
+      const resp = await fetch(`/api/projections/actual-vs-projected?year=${encodeURIComponent(year)}`);
+      if (!resp.ok) return;
+      const d = await resp.json();
+      if (yEl) yEl.textContent = d.year;
+      pEl.textContent = inr(d.projected_total);
+      aEl.textContent = inr(d.actual_total);
+      const sign = d.variance >= 0 ? "+" : "-";
+      vEl.textContent = `${sign}${inr(Math.abs(d.variance))}`;
+      vEl.style.color = d.variance >= 0 ? "#16a34a" : "#d97706";
+      if (pctEl) pctEl.textContent = d.projected_total > 0 ? `${d.pct_achieved}% achieved` : "";
+    } catch {
+      // Ignore transient errors.
+    }
+  }
+
+  const projYearSel = byId("proj-year-selector");
+  if (projYearSel) projYearSel.addEventListener("change", loadProjPva);
+  document.addEventListener("click", event => {
+    if (event.target.closest?.('[data-action="open-projections"]')) {
+      setTimeout(loadProjPva, 120);
+    }
+  });
+  loadProjPva();
+
   const syncProjBtn = byId("ir-btn-sync-proj");
   if (syncProjBtn) {
     syncProjBtn.onclick = async () => {
@@ -381,6 +415,7 @@
         if (!resp.ok) throw new Error(res.error || "Sync failed.");
         syncProjBtn.textContent = `✓ Synced ${res.total} (+${res.inserted}, ~${res.updated})`;
         if (typeof loadProjectionsData === "function") await loadProjectionsData();
+        await loadProjPva();
         setTimeout(() => { syncProjBtn.textContent = orig; }, 3500);
       } catch (err) {
         alert(err.message);

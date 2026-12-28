@@ -25,8 +25,12 @@ function createLiveTallyView() {
   const ltCompareCounts = byId("lt-compare-counts");
   const ltCompareTbody = byId("lt-compare-tbody");
   const ltHistoryBtn = byId("lt-btn-refresh-history");
+  const ltExportHistoryBtn = byId("lt-btn-export-history");
   const ltHistoryStatus = byId("lt-history-status");
   const ltHistoryList = byId("lt-history-list");
+  const autoPullCheckbox = byId("settings-auto-pull");
+  let lastPushHistory = [];
+  let autoPulledOnce = false;
 
   const topPullBtn = byId("top-btn-tally-pull");
   const topPullLabel = byId("top-tally-pull-label");
@@ -219,6 +223,10 @@ function createLiveTallyView() {
       updateHeaderSyncBadge(company.value ? "connected" : "offline", company.value || "No company open");
       if (company.value) {
         await loadCompany();
+        if (!autoPulledOnce && localStorage.getItem("esamsara.tally.autoPullOnConnect") === "1") {
+          autoPulledOnce = true;
+          runPullFromTally();
+        }
       } else {
         status.textContent = data.companies.length
           ? "Choose a company to link its local database."
@@ -364,6 +372,7 @@ function createLiveTallyView() {
       if (!resp.ok) return;
       const data = await resp.json();
       const history = data.history || [];
+      lastPushHistory = history;
       if (ltHistoryStatus) {
         ltHistoryStatus.textContent = history.length
           ? `${history.length} push record(s) saved for ${data.company || "active company"}.`
@@ -494,10 +503,48 @@ function createLiveTallyView() {
     };
   }
 
+  function exportPushHistoryCsv() {
+    if (!lastPushHistory.length) {
+      if (ltHistoryStatus) ltHistoryStatus.textContent = "No push history to export yet.";
+      return;
+    }
+    const esc = v => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [["Timestamp", "Company", "Kind", "Action", "Label", "Status", "Error"]];
+    for (const entry of lastPushHistory) {
+      const items = entry.items || [];
+      if (!items.length) {
+        rows.push([entry.timestamp, entry.company, "Summary", "Push", `G:${entry.groups_pushed} L:${entry.ledgers_pushed} V:${entry.vouchers_pushed}`, entry.success ? "ok" : "error", (entry.errors || []).join("; ")]);
+      } else {
+        for (const it of items) {
+          rows.push([entry.timestamp, entry.company, it.kind, it.action, it.label, it.status, it.error || ""]);
+        }
+      }
+    }
+    const blob = new Blob(["\uFEFF" + rows.map(r => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Push_History_${(company.value || "Tally").replace(/[^a-zA-Z0-9_-]+/g, "_")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  if (autoPullCheckbox) {
+    autoPullCheckbox.checked = localStorage.getItem("esamsara.tally.autoPullOnConnect") === "1";
+    autoPullCheckbox.onchange = () => {
+      localStorage.setItem("esamsara.tally.autoPullOnConnect", autoPullCheckbox.checked ? "1" : "0");
+    };
+  }
   if (ltTabCompare) ltTabCompare.onclick = () => showHubTab("compare");
   if (ltTabHistory) ltTabHistory.onclick = () => showHubTab("history");
   if (ltCompareBtn) ltCompareBtn.onclick = runCompareWithTally;
   if (ltHistoryBtn) ltHistoryBtn.onclick = loadPushHistory;
+  if (ltExportHistoryBtn) ltExportHistoryBtn.onclick = exportPushHistoryCsv;
   updateHeaderSyncBadge("offline", "Click Pull to connect to Tally 7.2");
   loadConfig();
   refreshPendingCount();

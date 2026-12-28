@@ -181,15 +181,18 @@
     }
   });
   window.addEventListener("keydown", event => {
-    if (event.altKey && (event.key === "b" || event.key === "B")) {
+    const tag = (event.target?.tagName || "").toLowerCase();
+    const typing = tag === "input" || tag === "textarea" || tag === "select" || event.target?.isContentEditable;
+    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === "b" || event.key === "B")) {
       event.preventDefault();
+      event.stopPropagation();
       openScreen();
     } else if (event.key === "F1" && screen.classList.contains("active")) {
       event.preventDefault();
       detailed = !detailed;
       if (lastData) render(lastData);
     }
-  });
+  }, true);
 
   if (asOfInput) asOfInput.onchange = loadBalanceSheet;
   if (refreshBtn) refreshBtn.onclick = loadBalanceSheet;

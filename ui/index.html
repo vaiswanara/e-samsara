@@ -31,13 +31,13 @@
 
       <nav class="sidebar-nav">
         <div class="nav-section-label">OVERVIEW</div>
-        <button type="button" class="nav-item active" data-action="open-live-tally">
+        <button type="button" class="nav-item" data-action="open-live-tally">
           <span class="nav-icon">🔗</span>
           <span class="nav-text">Live Tally</span>
         </button>
-        <button type="button" class="nav-item" data-action="open-dashboard">
+        <button type="button" class="nav-item active" data-action="open-dashboard">
           <span class="nav-icon">📊</span>
-          <span class="nav-text">Local Dashboard</span>
+          <span class="nav-text">Dashboard</span>
           <span class="key-badge">Esc</span>
         </button>
 
@@ -67,10 +67,10 @@
           <span class="nav-text">Income &amp; Expenditure</span>
           <span class="key-badge">M</span>
         </button>
-        <button type="button" class="nav-item" data-action="open-balance-sheet" title="Balance Sheet (Alt+B)">
+        <button type="button" class="nav-item" data-action="open-balance-sheet" title="Balance Sheet (B)">
           <span class="nav-icon">⚖️</span>
           <span class="nav-text">Balance Sheet</span>
-          <span class="key-badge">Alt+B</span>
+          <span class="key-badge">B</span>
         </button>
         <button type="button" class="nav-item" data-action="open-investments" title="Investments &amp; Fixed Deposits (I)">
           <span class="nav-icon">💼</span>
@@ -127,7 +127,6 @@
         <button type="button" class="nav-item" data-action="open-bulk">
           <span class="nav-icon">📝</span>
           <span class="nav-text">Bulk Expense Entry</span>
-          <span class="key-badge">B</span>
         </button>
       </nav>
 
@@ -149,7 +148,7 @@
       <!-- Top Header Bar -->
       <header id="top-navbar">
         <div class="top-nav-left" style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
-          <h1 id="page-heading" style="white-space: nowrap;">Live Tally</h1>
+          <h1 id="page-heading" style="white-space: nowrap;">Dashboard</h1>
           <button type="button" id="global-period-btn" class="btn-top-action" title="Change Period (Alt+F2)" style="white-space: nowrap; padding: 5px 10px; font-size: 12px; font-weight: 700;">
             <span>📅</span>
             <span id="global-period-label">2026-27</span>
@@ -219,7 +218,7 @@
       <main id="content-body">
 
         <!-- SCREEN 1: Modern Dashboard -->
-        <section id="screen-dashboard" class="screen">
+        <section id="screen-dashboard" class="screen active">
 
           <!-- Alert & Sync Summary Card -->
           <div id="dash-alert-summary" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; padding:12px 16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-left:4px solid #6366f1; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
@@ -1183,7 +1182,7 @@
             </div>
         </section>
 
-        <section id="screen-live-tally" class="screen active" aria-label="Tally Connection Hub">
+        <section id="screen-live-tally" class="screen" aria-label="Tally Connection Hub">
           <div class="report-container full-width"><div class="report-card">
             <div class="report-toolbar wrap">
               <div>
@@ -1249,7 +1248,10 @@
               <div id="lt-pane-history" style="display:none;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                   <p id="lt-history-status" class="settings-box-desc" style="margin:0;" role="status">Timestamped record of every Push to Tally (succeeded &amp; failed items).</p>
-                  <button type="button" class="btn-secondary" id="lt-btn-refresh-history" style="padding:6px 12px; font-size:12.5px;">🔄 Refresh</button>
+                  <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn-secondary" id="lt-btn-export-history" style="padding:6px 12px; font-size:12.5px;">↓ CSV</button>
+                    <button type="button" class="btn-secondary" id="lt-btn-refresh-history" style="padding:6px 12px; font-size:12.5px;">🔄 Refresh</button>
+                  </div>
                 </div>
                 <div id="lt-history-list" style="display:flex; flex-direction:column; gap:10px;"></div>
               </div>
@@ -1503,6 +1505,10 @@
                   <div class="form-group" style="margin-top: 12px;">
                     <label class="form-label">Active Period (Alt+F2)</label>
                     <input type="text" id="settings-active-period" class="form-control" value="2026-04-01 to 2027-03-31" readonly style="background: var(--bg-sidebar); color: var(--text-muted);" />
+                  </div>
+                  <div class="form-group" style="margin-top: 12px; display:flex; align-items:center; gap:10px;">
+                    <input type="checkbox" id="settings-auto-pull" style="width:16px; height:16px; cursor:pointer;">
+                    <label for="settings-auto-pull" style="margin:0; font-size:13px; font-weight:600; cursor:pointer;">Auto-Pull from Tally when connecting</label>
                   </div>
 
                   <div class="form-group" style="margin-top: 12px;">
@@ -1889,6 +1895,17 @@
                   <span class="kpi-val" id="proj-kpi-count" style="font-size:18px; color:var(--text-main);">40 Streams</span>
                   <span class="kpi-sub">LIC, Bank FDs, Post Office, PPF, SGB</span>
                 </div>
+              </div>
+
+              <!-- Projected vs Actual (Tally Income) -->
+              <div id="proj-pva-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding:11px 16px; background:var(--bg-sidebar); border:1px solid var(--border-subtle); border-left:4px solid #0ea5e9; border-radius:10px; font-size:13px;">
+                <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center;">
+                  <strong>Projected vs Actual (<span id="proj-pva-year">2026</span>):</strong>
+                  <span>Projected: <strong id="proj-pva-projected">₹0.00</strong></span>
+                  <span>Actual (Tally Income): <strong id="proj-pva-actual" style="color:#16a34a;">₹0.00</strong></span>
+                  <span>Variance: <strong id="proj-pva-variance">₹0.00</strong></span>
+                </div>
+                <span id="proj-pva-pct" style="font-weight:700; color:var(--text-muted);"></span>
               </div>
 
               <!-- Filter & View Controls -->
@@ -3066,10 +3083,10 @@
     </form>
   </dialog>
 
-  <script src="tally-live.js?v=3"></script>
-  <script src="inv-register.js?v=8"></script>
+  <script src="tally-live.js?v=4"></script>
+  <script src="inv-register.js?v=9"></script>
   <script src="report-export.js?v=1"></script>
-  <script src="balance-sheet.js?v=1"></script>
+  <script src="balance-sheet.js?v=2"></script>
   <script src="dashboard-alerts.js?v=1"></script>
   <script src="app.js?v=20261228_02"></script>
 </body>

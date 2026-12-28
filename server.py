@@ -382,6 +382,8 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                     self.handle_get_projections(conn, query)
                 elif path == "/api/projections/export-csv":
                     self.handle_export_projections_csv(conn)
+                elif path == "/api/projections/actual-vs-projected":
+                    self.handle_projections_actual_vs_projected(conn, query)
                 elif path == "/api/search":
                     self.handle_global_search(conn, query)
                 elif path == "/api/monthly-pnl":
@@ -3914,6 +3916,46 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
 
         conn.commit()
         self.send_json({"success": True, "inserted": inserted, "updated": updated, "total": inserted + updated})
+
+    def handle_projections_actual_vs_projected(self, conn, query):
+        year_str = (query.get("year", [str(datetime.now().year)])[0] or str(datetime.now().year)).strip()
+        if not year_str.isdigit() or len(year_str) != 4:
+            self.send_json({"error": "Provide a valid 4-digit year."}, 400)
+            return
+        cur = conn.cursor()
+        projected = 0.0
+        for row in cur.execute("SELECT cashflows_json FROM deposit_projections").fetchall():
+            if not row["cashflows_json"]:
+                continue
+            try:
+                cf = json.loads(row["cashflows_json"])
+                amt = float(cf.get(year_str, 0) or 0)
+                if amt > 0:
+                    projected += amt
+            except Exception:
+                pass
+        actual_row = cur.execute(
+            """
+            SELECT COALESCE(SUM(CASE WHEN ve.entry_type = 'Cr' THEN ve.amount ELSE -ve.amount END), 0.0)
+            FROM voucher_entries ve
+            JOIN vouchers v ON v.id = ve.voucher_id
+            JOIN ledgers l ON l.id = ve.ledger_id
+            JOIN groups g ON g.id = l.group_id
+            WHERE g.nature = 'Income' AND v.date LIKE ?
+            """,
+            (f"{year_str}-%",),
+        ).fetchone()
+        actual = round(float(actual_row[0] or 0.0), 2)
+        projected = round(projected, 2)
+        variance = round(actual - projected, 2)
+        pct = round((actual / projected) * 100.0, 1) if projected > 0 else 0.0
+        self.send_json({
+            "year": year_str,
+            "projected_total": projected,
+            "actual_total": actual,
+            "variance": variance,
+            "pct_achieved": pct,
+        })
 
     def handle_get_projections(self, conn, query):
         cur = conn.cursor()
