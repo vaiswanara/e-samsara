@@ -112,7 +112,12 @@ def switch_active_company(company_name):
         raise ValueError("Select a valid Tally company.")
     os.makedirs(COMPANIES_DIR, exist_ok=True)
     target = company_db_path(clean_name)
-    db_manager.initialize_database(target)
+    if not os.path.exists(target):
+        # Create an empty schema for Tally-linked companies so Pull mirrors exact Tally masters without extra aliases.
+        with db_manager.connect_database(target) as conn:
+            db_manager.initialize_schema(conn, seed_defaults=False, assign_voucher_ids=True)
+    else:
+        db_manager.initialize_database(target)
     DB_PATH = target
     ACTIVE_COMPANY = clean_name
     with open(ACTIVE_COMPANY_FILE, "w", encoding="utf-8") as fh:
