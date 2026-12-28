@@ -997,7 +997,12 @@ function addParticularRow(partName = "", amt = "", autoFocus = true, ledgerId = 
     if (state.activeVoucherType === "Contra") {
       return state.ledgers.filter(l => l.group_name === "Bank Accounts" || l.group_name === "Cash-in-hand");
     }
-    return state.ledgers.filter(l => l.group_name !== "Bank Accounts" && l.group_name !== "Cash-in-hand");
+    return state.ledgers.filter(l => {
+      if (l.group_name === "Bank Accounts" || l.group_name === "Cash-in-hand") return false;
+      const nm = (l.name || "").trim().toLowerCase();
+      if (nm === "profit & loss a/c" || nm === "profit and loss a/c") return false;
+      return true;
+    });
   }, (ledger) => {
     input.value = ledger.name;
     input.dataset.ledgerId = ledger.id;
