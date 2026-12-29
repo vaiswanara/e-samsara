@@ -131,6 +131,24 @@ def list_local_companies():
     return sorted(f[:-3] for f in os.listdir(COMPANIES_DIR) if f.lower().endswith(".db"))
 
 
+def read_nominee_names():
+    path = os.path.join(BASE_DIR, "family_members.txt")
+    if not os.path.isfile(path):
+        return []
+    seen = set()
+    names = []
+    with open(path, "r", encoding="utf-8-sig") as f:
+        for raw in f:
+            name = raw.strip()
+            if not name or name.startswith("#"):
+                continue
+            key = name.casefold()
+            if key not in seen:
+                seen.add(key)
+                names.append(name)
+    return names
+
+
 def investment_register_path():
     if ACTIVE_COMPANY:
         safe = _safe_company_filename(ACTIVE_COMPANY)[:-3]
@@ -430,6 +448,7 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                     view = investments_register.register_view(reg)
                     balances = compute_ledger_balances_for_reconcile(conn)
                     view["reconciliation"] = investments_register.reconcile_balances(reg, balances)
+                    view["nominees"] = read_nominee_names()
                     view["company"] = ACTIVE_COMPANY or os.path.basename(DB_PATH)
                     self.send_json(view)
                 else:
@@ -3866,12 +3885,60 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                 roi = float(item.get("rate_percent") or 0)
             except ValueError:
                 roi = 0.0
-            annual_int = round(principal * roi / 100.0, 2) if principal > 0 and roi > 0 else 0.0
+            try:
+                approx_int = float(item.get("approx_interest") or 0)
+            except ValueError:
+                approx_int = 0.0
+            payout_freq = (item.get("payout_frequency") or "").strip().upper()
+            interval_labels = {
+                "MONTHLY": "Monthly",
+                "QUARTERLY": "Quarterly",
+                "HALF_YEARLY": "Half-Yearly",
+                "YEARLY": "Yearly",
+                "AT_MATURITY": "At Maturity",
+                "AFTER_MATURITY_LIFETIME": "Lifetime",
+                "NONE": "None",
+            }
+            interval_label = interval_labels.get(payout_freq, "")
+
+            if payout_freq == "NONE":
+                annual_int = 0.0
+            elif principal > 0 and roi > 0 and payout_freq != "AT_MATURITY":
+                annual_int = round(principal * roi / 100.0, 2)
+            elif approx_int > 0:
+                mult = {"MONTHLY": 12, "QUARTERLY": 4, "HALF_YEARLY": 2}.get(payout_freq, 1)
+                annual_int = round(approx_int * mult, 2)
+            elif principal > 0 and roi > 0:
+                annual_int = round(principal * roi / 100.0, 2)
+            else:
+                annual_int = 0.0
 
             existing = cur.execute(
-                "SELECT id, cashflows_json, remarks FROM deposit_projections WHERE remarks LIKE ? OR (lower(title) = lower(?) AND remarks NOT LIKE '%[INV:%') LIMIT 1",
+                "SELECT id, cashflows_json, remarks, interval FROM deposit_projections WHERE remarks LIKE ? OR (lower(title) = lower(?) AND remarks NOT LIKE '%[INV:%') LIMIT 1",
                 (f"%{tag}%", title),
             ).fetchone()
+
+            def _build_auto_cashflows():
+                if payout_freq == "NONE" or annual_int <= 0:
+                    return {}
+                op_y = int(opened[:4]) if len(opened) >= 4 and opened[:4].isdigit() else None
+                mat_y = int(maturity[:4]) if len(maturity) >= 4 and maturity[:4].isdigit() else None
+                if payout_freq == "AT_MATURITY":
+                    return {str(mat_y): annual_int} if mat_y is not None else {}
+                if payout_freq == "AFTER_MATURITY_LIFETIME":
+                    start_y = mat_y if mat_y is not None else (op_y or current_year)
+                    return {str(y): annual_int for y in range(max(2020, start_y), 2083)}
+                # Fallback heuristic when payout_frequency is not explicitly set
+                if not payout_freq and (
+                    policy_type in ("LIC_ANNUITY", "APY")
+                    or "jeevan umang" in title.casefold()
+                    or "jeevan utsav" in title.casefold()
+                ):
+                    start_y = mat_y if mat_y is not None else (op_y or current_year)
+                    return {str(y): annual_int for y in range(max(2020, start_y), 2083)}
+                start_y = op_y if op_y is not None else current_year
+                end_y = mat_y if mat_y is not None else min(start_y + 10, 2082)
+                return {str(y): annual_int for y in range(max(2020, start_y), min(2082, max(start_y, end_y)) + 1)}
 
             if existing:
                 old_cf = {}
@@ -3880,40 +3947,38 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                         old_cf = json.loads(existing["cashflows_json"])
                     except Exception:
                         old_cf = {}
-                if not old_cf and annual_int > 0:
-                    start_y = int(opened[:4]) if len(opened) >= 4 and opened[:4].isdigit() else current_year
-                    end_y = int(maturity[:4]) if len(maturity) >= 4 and maturity[:4].isdigit() else min(start_y + 10, 2082)
-                    old_cf = {str(y): annual_int for y in range(max(2020, start_y), min(2082, max(start_y, end_y)) + 1)}
+                # When payout_frequency is explicitly chosen, rebuild cashflows to avoid stale years.
+                if payout_freq:
+                    old_cf = _build_auto_cashflows()
+                elif not old_cf and annual_int > 0:
+                    old_cf = _build_auto_cashflows()
+                new_interval = interval_label or (existing["interval"] or "")
                 remarks = existing["remarks"] or ""
                 if tag not in remarks:
                     remarks = f"{remarks} {tag}".strip()
                 cur.execute(
                     """
                     UPDATE deposit_projections
-                    SET title=?, account_number=?, policy_type=?, institution=?, nominee=?,
+                    SET title=?, account_number=?, policy_type=?, interval=?, institution=?, nominee=?,
                         opened_date=?, maturity_date=?, roi=?, principal=?, expected_interest=?,
                         status=?, remarks=?, cashflows_json=?
                     WHERE id=?
                     """,
-                    (title, ac_ref, policy_type, provider, nominee, opened, maturity,
+                    (title, ac_ref, policy_type, new_interval, provider, nominee, opened, maturity,
                      roi, principal, annual_int, status, remarks, json.dumps(old_cf), existing["id"]),
                 )
                 updated += 1
             else:
-                cf = {}
-                if annual_int > 0:
-                    start_y = int(opened[:4]) if len(opened) >= 4 and opened[:4].isdigit() else current_year
-                    end_y = int(maturity[:4]) if len(maturity) >= 4 and maturity[:4].isdigit() else min(start_y + 10, 2082)
-                    cf = {str(y): annual_int for y in range(max(2020, start_y), min(2082, max(start_y, end_y)) + 1)}
+                cf = _build_auto_cashflows()
                 cur.execute(
                     """
                     INSERT INTO deposit_projections
                         (sno, title, account_number, policy_type, interval, institution, branch,
                          nominee, opened_date, maturity_date, roi, principal, premium,
                          expected_interest, status, remarks, cashflows_json)
-                    VALUES (?, ?, ?, ?, '', ?, '', ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
                     """,
-                    (next_sno, title, ac_ref, policy_type, provider, nominee, opened, maturity,
+                    (next_sno, title, ac_ref, policy_type, interval_label, provider, nominee, opened, maturity,
                      roi, principal, annual_int, status, tag, json.dumps(cf)),
                 )
                 next_sno += 1

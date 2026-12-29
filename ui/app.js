@@ -534,6 +534,31 @@ function setupBottomKeyBar() {
 
 // Sidebar Navigation & Action Buttons
 function setupSidebarAndActions() {
+  const appShell = document.getElementById("app-shell");
+  const btnToggleSidebar = document.getElementById("btn-sidebar-toggle");
+  const SIDEBAR_PREF_KEY = "esamsara_sidebar_hidden";
+  const applySidebarState = (hidden) => {
+    if (!appShell) return;
+    appShell.classList.toggle("sidebar-hidden", hidden);
+    if (btnToggleSidebar) {
+      btnToggleSidebar.setAttribute("aria-expanded", String(!hidden));
+      btnToggleSidebar.title = hidden ? "Show Sidebar" : "Hide Sidebar";
+    }
+  };
+  let savedHidden = false;
+  try {
+    savedHidden = localStorage.getItem(SIDEBAR_PREF_KEY) === "1";
+  } catch (e) {}
+  applySidebarState(savedHidden);
+  if (btnToggleSidebar) {
+    btnToggleSidebar.addEventListener("click", () => {
+      const nextHidden = !appShell?.classList.contains("sidebar-hidden");
+      applySidebarState(nextHidden);
+      try {
+        localStorage.setItem(SIDEBAR_PREF_KEY, nextHidden ? "1" : "0");
+      } catch (e) {}
+    });
+  }
   // All elements with [data-action]
   document.querySelectorAll("[data-action]").forEach(item => {
     item.addEventListener("click", () => {
@@ -6643,7 +6668,8 @@ Total Retained Backups: ${data.total_retained}`);
 let allProjectionsData = [];
 let allProjectionSummaries = {};
 let currentProjWindow = "NEAR";
-let currentSelectedProjYear = 2026;
+const PROJ_CURRENT_YEAR = new Date().getFullYear();
+let currentSelectedProjYear = PROJ_CURRENT_YEAR;
 let currentEditingProjItem = null;
 
 // Exact Dates of Birth
@@ -6703,6 +6729,12 @@ function setupProjectionsEvents() {
   const searchInput = document.getElementById("proj-search-input");
   if (searchInput) {
     searchInput.addEventListener("input", renderProjectionsMatrix);
+  }
+
+  // Sort dropdown
+  const sortSelect = document.getElementById("proj-sort-select");
+  if (sortSelect) {
+    sortSelect.addEventListener("change", renderProjectionsMatrix);
   }
 
   // Target Year selector
@@ -6782,12 +6814,27 @@ function renderProjectionsMatrix() {
   const tfoot = document.getElementById("proj-tfoot");
   if (!thead || !tbody || !tfoot) return;
 
+  // Update window pill labels dynamically from current year
+  const pastBtn = document.getElementById("proj-win-past");
+  const nearBtn = document.getElementById("proj-win-near");
+  const futBtn = document.getElementById("proj-win-future");
+  const allBtn = document.getElementById("proj-win-all");
+  const pastEnd = Math.max(2020, PROJ_CURRENT_YEAR - 1);
+  const nearEnd = Math.min(2082, PROJ_CURRENT_YEAR + 2);
+  const futStart = Math.min(2082, nearEnd + 1);
+  if (pastBtn) pastBtn.textContent = `Past (2020–${pastEnd})`;
+  if (nearBtn) nearBtn.textContent = `Present + 2 Yrs (${PROJ_CURRENT_YEAR}–${nearEnd})`;
+  if (futBtn) futBtn.textContent = `Future (${futStart}–2050)`;
+  if (allBtn) allBtn.textContent = `All Years (2020–2082)`;
+
   // Determine which years to display
   let displayYears = [];
-  if (currentProjWindow === "NEAR") {
-    displayYears = Array.from({ length: 12 }, (_, i) => 2024 + i); // 2024 to 2035
-  } else if (currentProjWindow === "MID") {
-    displayYears = Array.from({ length: 15 }, (_, i) => 2036 + i); // 2036 to 2050
+  if (currentProjWindow === "PAST") {
+    displayYears = Array.from({ length: Math.max(1, pastEnd - 2020 + 1) }, (_, i) => 2020 + i);
+  } else if (currentProjWindow === "NEAR") {
+    displayYears = Array.from({ length: Math.max(1, nearEnd - PROJ_CURRENT_YEAR + 1) }, (_, i) => PROJ_CURRENT_YEAR + i);
+  } else if (currentProjWindow === "FUTURE") {
+    displayYears = Array.from({ length: Math.max(1, 2050 - futStart + 1) }, (_, i) => futStart + i);
   } else {
     displayYears = Array.from({ length: 63 }, (_, i) => 2020 + i); // 2020 to 2082
   }
@@ -6810,7 +6857,7 @@ function renderProjectionsMatrix() {
 
   displayYears.forEach(y => {
     const sAge = y - DOB_SRIKANTH;
-    const isCurrent = (y === 2026);
+    const isCurrent = (y === PROJ_CURRENT_YEAR);
     const bgHighlight = isCurrent ? "border-left:2px solid #6366f1; border-right:2px solid #6366f1;" : "";
 
     r1Html += `<th style="text-align:center; min-width:98px; font-weight:800; font-size:12px; ${bgHighlight}">${sAge}</th>`;
@@ -6841,6 +6888,40 @@ function renderProjectionsMatrix() {
     return;
   }
 
+  // Sort rows based on selected sort mode
+  const sortMode = document.getElementById("proj-sort-select")?.value || "SNO";
+  const extractMaturityParts = (raw) => {
+    const s = (raw || "").trim();
+    // Matches YYYY-MM-DD or YYYY/MM/DD
+    let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (m) return { y: +m[1], m: +m[2], d: +m[3], md: m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0"), full: m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0") };
+    // Matches DD-MM-YYYY or DD/MM/YYYY
+    m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m) return { y: +m[3], m: +m[2], d: +m[1], md: m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"), full: m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") };
+    return null;
+  };
+  if (sortMode === "MATURITY_MD") {
+    filtered.sort((a, b) => {
+      const pa = extractMaturityParts(a.maturity_date);
+      const pb = extractMaturityParts(b.maturity_date);
+      if (!pa && !pb) return 0;
+      if (!pa) return 1;
+      if (!pb) return -1;
+      return pa.md.localeCompare(pb.md) || (pa.y - pb.y);
+    });
+  } else if (sortMode === "MATURITY_FULL") {
+    filtered.sort((a, b) => {
+      const pa = extractMaturityParts(a.maturity_date);
+      const pb = extractMaturityParts(b.maturity_date);
+      if (!pa && !pb) return 0;
+      if (!pa) return 1;
+      if (!pb) return -1;
+      return pa.full.localeCompare(pb.full);
+    });
+  } else if (sortMode === "PRINCIPAL_DESC") {
+    filtered.sort((a, b) => (parseFloat(b.principal) || 0) - (parseFloat(a.principal) || 0));
+  }
+
   tbody.innerHTML = "";
   filtered.forEach((item, idx) => {
     const tr = document.createElement("tr");
@@ -6860,8 +6941,8 @@ function renderProjectionsMatrix() {
         <strong>${htmlEscapeText(item.institution || '—')}</strong>
         ${item.branch ? `<div style="font-size:10.5px; color:var(--text-muted);">${htmlEscapeText(item.branch)}</div>` : ''}
       </td>
-      <td style="text-align:center; font-size:11px; color:var(--text-secondary);">${item.nominee || '—'}</td>
-      <td style="text-align:center; font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">${item.maturity_date || '—'}</td>
+      <td style="text-align:center; font-size:11px; color:var(--text-secondary);">${htmlEscapeText(item.nominee || '—')}</td>
+      <td style="text-align:center; font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">${htmlEscapeText(item.maturity_date || '—')}</td>
       <td style="text-align:right; font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--text-main);">
         ${item.principal ? `₹ ${item.principal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : '—'}
       </td>
@@ -6926,7 +7007,7 @@ function renderProjectionsMatrix() {
     const sum = allProjectionSummaries[String(y)];
     const netAmt = sum ? sum.net_amount : 0;
     const moAvg = sum ? sum.monthly_average : 0;
-    const isCurrent = (y === 2026);
+    const isCurrent = (y === PROJ_CURRENT_YEAR);
     const bgCol = isCurrent ? "background-color:rgba(99,102,241,0.18) !important;" : "";
 
     footTotHtml += `<td style="text-align:right; font-family:var(--font-mono); font-size:12.5px; font-weight:800; color:#047857; ${bgCol}">

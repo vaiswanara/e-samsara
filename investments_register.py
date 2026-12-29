@@ -13,8 +13,12 @@ from pathlib import Path
 
 INSTRUMENT_FIELDS = (
     "investment_id", "type", "provider", "plan_or_series", "account_ref", "tally_company", "tally_ledger",
-    "start_date", "term_type", "maturity_date", "principal", "units", "rate_percent", "rate_type", "rate_as_of",
-    "nominee", "status",
+    "start_date", "term_type", "maturity_date", "principal", "units", "approx_interest", "payout_frequency",
+    "rate_percent", "rate_type", "rate_as_of", "holder_name", "nominee", "status", "narration",
+)
+PAYOUT_FREQUENCIES = (
+    "", "MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY",
+    "AT_MATURITY", "AFTER_MATURITY_LIFETIME", "NONE",
 )
 EVENT_FIELDS = (
     "event_id", "investment_id", "event_type", "trigger", "due_date", "frequency", "end_date", "stop_condition",
@@ -67,10 +71,12 @@ def validate_instrument(row):
     investment_date(row["rate_as_of"], "rate_as_of")
     if start and maturity and maturity < start:
         raise ValueError("Maturity date is before the start date.")
-    for field in ("principal", "units", "rate_percent"):
+    for field in ("principal", "units", "approx_interest", "rate_percent"):
         positive_number(row[field], field)
-    for field in ("type", "term_type", "rate_type", "status"):
+    for field in ("type", "term_type", "rate_type", "status", "payout_frequency"):
         row[field] = row[field].upper()
+    if row["payout_frequency"] not in PAYOUT_FREQUENCIES:
+        raise ValueError("Invalid payout_frequency. Use MONTHLY, QUARTERLY, HALF_YEARLY, YEARLY, AT_MATURITY, AFTER_MATURITY_LIFETIME, or NONE.")
     row["status"] = row["status"] or "ACTIVE"
 
 

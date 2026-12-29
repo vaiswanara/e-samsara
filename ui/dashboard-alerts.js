@@ -11,7 +11,7 @@
     hubBtn.onclick = () => document.querySelector('.nav-item[data-action="open-live-tally"]')?.click();
   }
   if (alertsBtn) {
-    alertsBtn.onclick = () => document.querySelector('.nav-item[data-action="open-recurring"]')?.click();
+    alertsBtn.onclick = () => document.querySelector('.nav-item[data-action="open-investments"]')?.click();
   }
 
   async function refreshSummary() {
@@ -39,10 +39,46 @@
       const iResp = await fetch("/api/inv-register");
       if (iResp.ok) {
         const data = await iResp.json();
-        const due7 = (data.reminders || []).filter(r => r.reminderDue || (r.daysUntil >= 0 && r.daysUntil <= 7)).length;
+        const dueItems = (data.reminders || []).filter(r => r.reminderDue || (r.daysUntil >= 0 && r.daysUntil <= 7));
+        const due7 = dueItems.length;
         invEl.textContent = due7 > 0 ? `${due7} alert(s)` : "0";
         invEl.style.color = due7 > 0 ? "#ef4444" : "var(--text-main)";
         if (due7 > 0) hasAttention = true;
+
+        // Also surface due Investment Alerts inside the Dashboard "Due Bills & Reminders" card.
+        const dashList = document.getElementById("dash-recurring-list");
+        if (dashList) {
+          dashList.querySelectorAll(".dash-inv-alert-item").forEach(el => el.remove());
+          if (dueItems.length > 0) {
+            const emptyNode = Array.from(dashList.children).find(
+              el => /no recurring bills/i.test((el.textContent || "").trim())
+            );
+            if (emptyNode) emptyNode.remove();
+            for (const r of dueItems.slice(0, 5)) {
+              const row = document.createElement("div");
+              row.className = "dash-inv-alert-item";
+              row.style.cssText =
+                "display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; border:1px solid rgba(239,68,68,0.25); background:rgba(239,68,68,0.06); cursor:pointer; font-size:12px;";
+              row.title = "Open Investments & FDs Alerts";
+              row.onclick = () => document.querySelector('.nav-item[data-action="open-investments"]')?.click();
+
+              const left = document.createElement("div");
+              const title = document.createElement("strong");
+              title.textContent = r.investmentId;
+              const sub = document.createElement("span");
+              sub.style.cssText = "color:var(--text-muted); margin-left:6px;";
+              sub.textContent = `${r.eventType} · ${r.dueDate}`;
+              left.append(title, sub);
+
+              const right = document.createElement("span");
+              right.style.cssText = "font-weight:700; color:#ef4444; white-space:nowrap;";
+              right.textContent = `${r.daysUntil}d`;
+
+              row.append(left, right);
+              dashList.appendChild(row);
+            }
+          }
+        }
       }
     } catch {
       // Ignore transient errors.

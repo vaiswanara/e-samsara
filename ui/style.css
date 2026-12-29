@@ -119,6 +119,16 @@ body {
   flex-direction: column;
   flex-shrink: 0;
   z-index: 100;
+  transition: width 0.2s ease, opacity 0.15s ease;
+}
+
+#app-shell.sidebar-hidden #sidebar {
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-right: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sidebar-header {
@@ -653,6 +663,126 @@ body {
 
 #screen-voucher .table-container {
   overflow: visible;
+}
+
+/* Ensure HTML hidden attribute always wins over flex/inline-flex utilities */
+[hidden] {
+  display: none !important;
+}
+
+/* Sleek single-card Voucher Entry matching Tally-minimal mockup */
+#screen-voucher .voucher-form-container.wide {
+  max-width: 1080px;
+  margin: 18px auto;
+}
+#screen-voucher .form-card {
+  overflow: visible;
+}
+#screen-voucher .form-card-header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+#screen-voucher .vch-compact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow: visible;
+}
+.vch-meta-strip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.vch-date-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vch-link-btn {
+  background: transparent;
+  border: none;
+  color: #4f46e5;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.vch-link-btn:hover {
+  text-decoration: underline;
+}
+.vch-swap-btn {
+  margin-left: auto;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.vch-inline-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  overflow: visible;
+}
+.vch-inline-label {
+  width: 135px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  padding-top: 9px;
+}
+.vch-inline-table-wrap {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+.vch-inline-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.vch-inline-table td {
+  padding: 3px 6px 3px 0;
+  vertical-align: middle;
+}
+.vch-inline-table td:first-child {
+  width: 48%;
+}
+.vch-inline-table td:nth-child(2) {
+  width: 22%;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.vch-inline-table td:nth-child(3) {
+  width: 24%;
+}
+.vch-inline-table td:nth-child(4) {
+  width: 6%;
+  text-align: center;
+}
+.vch-inline-total {
+  width: 125px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding-top: 9px;
+  white-space: nowrap;
+}
+.vch-inline-total strong {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+}
+.vch-footer-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 4px;
+}
+.vch-footer-strip .vch-inline-label {
+  padding-top: 0;
 }
 
 .modern-table {

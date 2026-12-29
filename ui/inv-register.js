@@ -17,6 +17,112 @@
   const invForm = byId("ir-inv-form");
   const saveEvBtn = byId("ir-btn-save-ev");
   const reconcilePill = byId("ir-reconcile-pill");
+  const searchInput = byId("ir-search-input");
+  let lastInvestments = [];
+  let lastReconMap = new Map();
+
+  function renderInstrumentRows() {
+    const invBody = byId("ir-inv-tbody");
+    if (!invBody) return;
+    invBody.replaceChildren();
+    const query = (searchInput?.value || "").trim().toLowerCase();
+    const items = query
+      ? lastInvestments.filter(item => {
+          const haystack = [
+            item.investment_id,
+            item.type,
+            item.provider,
+            item.plan_or_series,
+            item.holder_name,
+            item.tally_ledger,
+            item.account_ref,
+            item.nominee,
+            item.maturity_date,
+            item.narration,
+            item.status,
+          ].join(" ").toLowerCase();
+          return haystack.includes(query);
+        })
+      : lastInvestments;
+    if (!items.length) {
+      const tr = invBody.insertRow();
+      const td = cell(
+        tr,
+        query
+          ? `No instruments match "${searchInput.value.trim()}".`
+          : "No instruments registered yet. Import your Investments CSV or click '+ Add / Edit Instrument'."
+      );
+      td.colSpan = 11;
+      td.style.color = "var(--text-muted)";
+      return;
+    }
+    for (const item of items) {
+      const tr = invBody.insertRow();
+      cell(tr, item.investment_id);
+      cell(tr, item.type);
+      cell(tr, item.provider);
+      cell(tr, item.holder_name || "—");
+      cell(tr, item.tally_ledger);
+      cell(tr, item.account_ref || "—");
+      cell(tr, item.principal ? inr(item.principal) : "—", "right");
+      cell(tr, item.rate_percent || "—", "center");
+      cell(tr, item.maturity_date || "—");
+      const rec = lastReconMap.get(item.investment_id);
+      const recCell = cell(
+        tr,
+        rec ? (rec.status === "matched" ? "✓ Matched" : rec.status === "mismatch" ? `Δ ${rec.difference}` : "Missing") : "—"
+      );
+      recCell.style.fontWeight = "600";
+      if (rec?.status === "matched") recCell.style.color = "#16a34a";
+      else if (rec?.status === "mismatch") recCell.style.color = "#d97706";
+      else if (rec?.status === "missing") recCell.style.color = "#ef4444";
+
+      const act = tr.insertCell();
+      act.style.textAlign = "center";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-secondary";
+      btn.style.padding = "4px 10px";
+      btn.style.fontSize = "12px";
+      btn.textContent = "Edit";
+      btn.onclick = () => openInvDialog(item);
+      act.appendChild(btn);
+    }
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", renderInstrumentRows);
+  }
+
+  let nomineeOptions = [];
+
+  function populateMemberSelect(selectId, placeholder, selectedValue = "") {
+    const sel = byId(selectId);
+    if (!sel) return;
+    sel.replaceChildren();
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = placeholder;
+    sel.appendChild(blank);
+    const seen = new Set();
+    for (const name of nomineeOptions) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+      seen.add(name.toLowerCase());
+    }
+    const clean = (selectedValue || "").trim();
+    if (clean && !seen.has(clean.toLowerCase())) {
+      const extra = document.createElement("option");
+      extra.value = clean;
+      extra.textContent = clean;
+      sel.appendChild(extra);
+    }
+    sel.value = clean;
+  }
+
+  let editingUnits = "";
 
   function openInvDialog(item = null) {
     if (invDialogErr) invDialogErr.textContent = "";
@@ -32,12 +138,16 @@
     byId("ir-in-start").value = item?.start_date || "";
     byId("ir-in-maturity").value = item?.maturity_date || "";
     byId("ir-in-principal").value = item?.principal || "";
-    byId("ir-in-units").value = item?.units || "";
+    editingUnits = item?.units || "";
+    byId("ir-in-approx-int").value = item?.approx_interest || "";
+    if (byId("ir-in-payout-freq")) byId("ir-in-payout-freq").value = item?.payout_frequency || "";
     byId("ir-in-rate").value = item?.rate_percent || "";
     byId("ir-in-ratetype").value = item?.rate_type || "FIXED";
     byId("ir-in-rateasof").value = item?.rate_as_of || "";
-    byId("ir-in-nominee").value = item?.nominee || "";
+    populateMemberSelect("ir-in-holder", "-- Select holder --", item?.holder_name || "");
+    populateMemberSelect("ir-in-nominee", "-- Select nominee --", item?.nominee || "");
     byId("ir-in-status").value = item?.status || "ACTIVE";
+    if (byId("ir-in-narration")) byId("ir-in-narration").value = item?.narration || "";
     if (invDialog) {
       if (typeof invDialog.showModal === "function") invDialog.showModal();
       else invDialog.setAttribute("open", "");
@@ -68,6 +178,11 @@
     if (btn) btn.onclick = () => showTab(key);
   }
 
+  document.querySelector('.nav-item[data-action="open-investments-alerts"]')?.addEventListener("click", () => {
+    document.querySelector('.nav-item[data-action="open-investments"]')?.click();
+    setTimeout(() => showTab("alerts"), 50);
+  });
+
   const inr = val => {
     const num = Number(val || 0);
     return "₹" + (Number.isFinite(num) ? num.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "0");
@@ -81,6 +196,11 @@
   }
 
   function renderRegister(data) {
+    if (Array.isArray(data.nominees)) {
+      nomineeOptions = data.nominees;
+      populateMemberSelect("ir-in-holder", "-- Select holder --", byId("ir-in-holder")?.value || "");
+      populateMemberSelect("ir-in-nominee", "-- Select nominee --", byId("ir-in-nominee")?.value || "");
+    }
     const s = data.summary || {};
     byId("ir-kpi-total").textContent = inr(s.grandTotal);
     byId("ir-kpi-count").textContent = `${s.activeCount ?? 0} / ${s.totalCount ?? 0}`;
@@ -131,51 +251,21 @@
 
     const reconMap = new Map();
     for (const row of recSummary.rows || []) reconMap.set(row.investmentId, row);
-
-    const invBody = byId("ir-inv-tbody");
-    invBody.replaceChildren();
-    const items = data.investments || [];
-    if (!items.length) {
-      const tr = invBody.insertRow();
-      const td = cell(tr, "No instruments registered yet. Import your Investments CSV or click '+ Add / Edit Instrument'.");
-      td.colSpan = 10;
-      td.style.color = "var(--text-muted)";
-    }
-    for (const item of items) {
-      const tr = invBody.insertRow();
-      cell(tr, item.investment_id);
-      cell(tr, item.type);
-      cell(tr, item.provider);
-      cell(tr, item.tally_ledger);
-      cell(tr, item.account_ref || "—");
-      cell(tr, item.principal ? inr(item.principal) : "—", "right");
-      cell(tr, item.rate_percent || "—", "center");
-      cell(tr, item.maturity_date || "—");
-      const rec = reconMap.get(item.investment_id);
-      const recCell = cell(
-        tr,
-        rec ? (rec.status === "matched" ? "✓ Matched" : rec.status === "mismatch" ? `Δ ${rec.difference}` : "Missing") : "—"
-      );
-      recCell.style.fontWeight = "600";
-      if (rec?.status === "matched") recCell.style.color = "#16a34a";
-      else if (rec?.status === "mismatch") recCell.style.color = "#d97706";
-      else if (rec?.status === "missing") recCell.style.color = "#ef4444";
-
-      const act = tr.insertCell();
-      act.style.textAlign = "center";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn-secondary";
-      btn.style.padding = "4px 10px";
-      btn.style.fontSize = "12px";
-      btn.textContent = "Edit";
-      btn.onclick = () => openInvDialog(item);
-      act.appendChild(btn);
-    }
+    lastInvestments = data.investments || [];
+    lastReconMap = reconMap;
+    renderInstrumentRows();
 
     const evBody = byId("ir-ev-tbody");
     evBody.replaceChildren();
-    const events = data.events || [];
+    const events = [...(data.events || [])].sort((a, b) => {
+      const aDeath = (a.event_type || "").toUpperCase() === "DEATH_BENEFIT" ? 1 : 0;
+      const bDeath = (b.event_type || "").toUpperCase() === "DEATH_BENEFIT" ? 1 : 0;
+      if (aDeath !== bDeath) return aDeath - bDeath;
+      const da = a.due_date || "9999-99-99";
+      const db = b.due_date || "9999-99-99";
+      if (da !== db) return da.localeCompare(db);
+      return (a.event_id || "").localeCompare(b.event_id || "");
+    });
     if (!events.length) {
       const tr = evBody.insertRow();
       const td = cell(tr, "No event rules yet. Import your Events CSV or click '+ Add / Edit Event Rule'.");
@@ -311,12 +401,16 @@
         start_date: byId("ir-in-start").value.trim(),
         maturity_date: byId("ir-in-maturity").value.trim(),
         principal: byId("ir-in-principal").value.trim(),
-        units: byId("ir-in-units").value.trim(),
+        units: editingUnits,
+        approx_interest: byId("ir-in-approx-int").value.trim(),
+        payout_frequency: byId("ir-in-payout-freq")?.value || "",
         rate_percent: byId("ir-in-rate").value.trim(),
         rate_type: byId("ir-in-ratetype").value,
         rate_as_of: byId("ir-in-rateasof").value.trim(),
+        holder_name: byId("ir-in-holder").value.trim(),
         nominee: byId("ir-in-nominee").value.trim(),
         status: byId("ir-in-status").value,
+        narration: byId("ir-in-narration")?.value.trim() || "",
       };
       try {
         const resp = await fetch("/api/inv-register/investment", {

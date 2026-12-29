@@ -8,7 +8,7 @@
   <link rel="shortcut icon" href="favicon.ico?v=4">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=4">
   <link rel="manifest" href="manifest.json?v=5" crossorigin="use-credentials">
-  <link rel="stylesheet" href="style.css?v=20261228_04">
+  <link rel="stylesheet" href="style.css?v=20261229_01">
 </head>
 <body>
 
@@ -87,7 +87,11 @@
           <span class="nav-text">Monthly Budgets</span>
           <span class="key-badge">U</span>
         </button>
-        <button type="button" class="nav-item" data-action="open-recurring" title="Recurring Bills &amp; Reminders (R)">
+        <button type="button" class="nav-item" data-action="open-investments-alerts" title="Investment Alerts &amp; Reminders">
+          <span class="nav-icon">🔔</span>
+          <span class="nav-text">Alerts &amp; Reminders</span>
+        </button>
+        <button type="button" class="nav-item" data-action="open-recurring" title="Recurring Bills &amp; Reminders (R)" style="display:none;">
           <span class="nav-icon">⏰</span>
           <span class="nav-text">Recurring Bills</span>
           <span class="key-badge">R</span>
@@ -149,6 +153,7 @@
       <!-- Top Header Bar -->
       <header id="top-navbar">
         <div class="top-nav-left" style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
+          <button type="button" id="btn-sidebar-toggle" class="btn-top-action" title="Show/Hide Sidebar" aria-label="Show/Hide Sidebar" aria-expanded="true" style="padding: 6px 9px; font-size: 14px; line-height: 1;">☰</button>
           <h1 id="page-heading" style="white-space: nowrap;">Dashboard</h1>
           <button type="button" id="global-period-btn" class="btn-top-action" title="Change Period (Alt+F2)" style="white-space: nowrap; padding: 5px 10px; font-size: 12px; font-weight: 700;">
             <span>📅</span>
@@ -232,7 +237,7 @@
                 <span style="color:var(--text-muted); font-weight:600;">Investment Alerts (7d):</span>
                 <strong id="das-inv-alerts" style="margin-left:4px; color:var(--text-main);">0</strong>
               </div>
-              <div>
+              <div style="display:none;">
                 <span style="color:var(--text-muted); font-weight:600;">Recurring Bills (Due):</span>
                 <strong id="das-rec-alerts" style="margin-left:4px; color:var(--text-main);">0</strong>
               </div>
@@ -341,8 +346,8 @@
               <!-- Upcoming Recurring Bills Box -->
               <div class="modern-card recurring-summary-card">
                 <div class="card-header-row">
-                  <h3 class="card-title">Due Bills &amp; Reminders</h3>
-                  <button type="button" class="btn-text-link" data-action="open-recurring">All Bills (R) →</button>
+                  <h3 class="card-title">Investment Alerts &amp; Reminders</h3>
+                  <button type="button" class="btn-text-link" data-action="open-investments">All Alerts (I) →</button>
                 </div>
                 <div class="recurring-quick-list" id="dash-recurring-list" style="display:flex; flex-direction:column; gap:8px; padding-top:6px;">
                   <!-- Populated dynamically -->
@@ -398,119 +403,66 @@
                 </div>
               </div>
 
-              <div class="form-card-body">
-                
-                <!-- Voucher Meta Row: Date & Total Voucher Amount -->
-                <div class="form-grid-2">
-                  <div class="form-group">
-                    <label class="form-label" for="vch-date">Date <kbd>F2</kbd></label>
-                    <input type="date" id="vch-date" class="form-control" />
-                  </div>
+              <div class="form-card-body vch-compact-body">
 
-                  <div class="form-group">
-                    <label class="form-label" id="vch-primary-amount-label" for="vch-total-amount-input">Total Voucher Amount (₹):</label>
-                    <input type="number" id="vch-total-amount-input" class="form-control text-right" placeholder="0.00" step="0.01" style="font-size: 16px; font-weight: 700; font-family: var(--font-mono); color: var(--accent-income);" />
+                <!-- Row 1: Date + Quick Add Links + Swap -->
+                <div class="vch-meta-strip">
+                  <div class="vch-date-inline">
+                    <label class="form-label" for="vch-date" style="margin:0; white-space:nowrap;">Date</label>
+                    <input type="date" id="vch-date" class="form-control" style="width:148px; height:34px; padding:4px 8px;" />
                   </div>
+                  <button type="button" class="vch-link-btn" id="btn-add-particular-row">+ Add Ledger</button>
+                  <button type="button" class="vch-link-btn" id="btn-add-payment-mode">+ Add Account</button>
+                  <button type="button" class="btn-secondary vch-swap-btn" id="btn-swap-voucher-sections" title="Swap Section 1 (Particulars) and Section 2 (Accounts) Ledgers">
+                    ⇄ Swap Particulars &amp; Accounts
+                  </button>
+                  <!-- Hidden legacy elements kept for app.js compatibility -->
+                  <input type="number" id="vch-total-amount-input" hidden />
+                  <span id="vch-primary-amount-label" hidden></span>
+                  <button type="button" id="btn-quick-ledger-particular" hidden></button>
+                  <button type="button" id="btn-quick-ledger" hidden></button>
+                  <div id="payment-alloc-summary" hidden><span id="payment-alloc-status"></span></div>
+                  <span id="particulars-alloc-status" hidden></span>
+                  <span id="particulars-section-title" hidden></span>
+                  <span id="payment-section-title" hidden></span>
+                  <span id="th-particular-ledger" hidden></span>
                 </div>
 
-                <!-- Section 1: Particulars (Expense / Party Ledgers) — Supports Multi-Item Entries -->
-                <div class="voucher-section-box">
-                  <div class="section-box-header">
-                    <span class="section-title" id="particulars-section-title">1. Particulars (Expense / Party Ledgers):</span>
-                    <div class="payment-alloc-summary">
-                      <span class="alloc-badge success" id="particulars-alloc-status">Total Particulars: ₹ 0.00</span>
-                    </div>
-                  </div>
-                  
-                  <div class="voucher-table-wrapper">
-                    <table class="modern-table" id="vch-particulars-table">
-                      <thead>
-                        <tr>
-                          <th style="width: 48%;" id="th-particular-ledger">Particulars Ledger</th>
-                          <th style="width: 24%;">Current Balance</th>
-                          <th style="width: 22%; text-align: right;">Amount (₹)</th>
-                          <th style="width: 6%; text-align: center;"></th>
-                        </tr>
-                      </thead>
+                <!-- Row 2: Particulars (Expense / Income / Party Ledgers) -->
+                <div class="vch-inline-section">
+                  <div class="vch-inline-label">Expense Ledger</div>
+                  <div class="vch-inline-table-wrap">
+                    <table class="vch-inline-table" id="vch-particulars-table">
                       <tbody id="vch-particulars-body">
                         <!-- Dynamic particular ledger rows -->
                       </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colspan="2" style="text-align: right; font-weight: 600;">Total Particulars:</td>
-                          <td id="vch-particulars-total-display" style="text-align: right; font-weight: 700; color: var(--accent-income); font-size: 15px; font-family: var(--font-mono);">₹ 0.00</td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
                     </table>
-
-                    <div class="table-toolbar">
-                      <button type="button" class="btn-subtle" id="btn-add-particular-row">+ Add Particular Ledger <kbd>Enter</kbd></button>
-                      <button type="button" class="btn-subtle" id="btn-quick-ledger-particular">+ New Ledger <kbd>Alt+C</kbd></button>
-                    </div>
                   </div>
+                  <div class="vch-inline-total">Total: <strong id="vch-particulars-total-display">₹ 0.00</strong></div>
                 </div>
 
-                <!-- Swap Sections Button (Tally Convenience) -->
-                <div style="display: flex; justify-content: center; margin: 4px 0 10px 0;">
-                  <button type="button" class="btn-subtle" id="btn-swap-voucher-sections" style="font-size: 11.5px; padding: 4px 14px; border-radius: 20px; border: 1px dashed var(--border-subtle);" title="Swap Section 1 (Particulars) and Section 2 (Accounts) Ledgers">
-                    ⇄ Swap Particulars &amp; Accounts
-                  </button>
-                </div>
-
-                <!-- Section 2: Payment Account(s) (Supports Split Payment: e.g. Cash + Bank) -->
-                <div class="voucher-section-box">
-                  <div class="section-box-header">
-                    <span class="section-title" id="payment-section-title">2. Payment Account(s) (Paid From: Cash / Bank) — Split Payment:</span>
-                    <div class="payment-alloc-summary" id="payment-alloc-summary">
-                      <span class="alloc-badge success" id="payment-alloc-status">✓ Balanced</span>
-                    </div>
-                  </div>
-                  
-                  <div class="voucher-table-wrapper">
-                    <table class="modern-table" id="vch-payment-accounts-table">
-                      <thead>
-                        <tr>
-                          <th style="width: 48%;">Account (Bank or Cash)</th>
-                          <th style="width: 24%;">Current Balance</th>
-                          <th style="width: 22%; text-align: right;">Amount (₹)</th>
-                          <th style="width: 6%; text-align: center;"></th>
-                        </tr>
-                      </thead>
+                <!-- Row 3: Cash / Bank Account(s) -->
+                <div class="vch-inline-section">
+                  <div class="vch-inline-label">Cash/Bank Account</div>
+                  <div class="vch-inline-table-wrap">
+                    <table class="vch-inline-table" id="vch-payment-accounts-table">
                       <tbody id="vch-payment-accounts-body">
                         <!-- Dynamic payment accounts rows -->
                       </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colspan="2" style="text-align: right; font-weight: 600;">Total Allocated:</td>
-                          <td id="vch-payment-total-display" style="text-align: right; font-weight: 700; color: var(--accent-income); font-size: 15px; font-family: var(--font-mono);">₹ 0.00</td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
                     </table>
-
-                    <div class="table-toolbar">
-                      <button type="button" class="btn-subtle" id="btn-add-payment-mode">+ Add Split Payment Account <kbd>Enter</kbd></button>
-                      <button type="button" class="btn-subtle" id="btn-quick-ledger">+ New Ledger <kbd>Alt+C</kbd></button>
-                    </div>
                   </div>
+                  <div class="vch-inline-total">Total: <strong id="vch-payment-total-display">₹ 0.00</strong></div>
                 </div>
 
-                <!-- Narration Field -->
-                <div class="form-group narration-group">
-                  <label class="form-label" for="vch-narration">Narration / Remarks</label>
-                  <input type="text" id="vch-narration" class="form-control" placeholder="Enter transaction remarks or cheque/reference details..." autocomplete="off" />
+                <!-- Row 4: Narration + Cancel + Save -->
+                <div class="vch-footer-strip">
+                  <label class="vch-inline-label" for="vch-narration" style="margin:0;">Narration</label>
+                  <input type="text" id="vch-narration" class="form-control" placeholder="Remarks / cheque / ref..." autocomplete="off" style="flex:1; height:36px; padding:6px 12px; font-size:13px;" />
+                  <button type="button" class="btn-danger" id="btn-delete-voucher" style="display: none; padding:7px 14px;">🗑️ Delete</button>
+                  <button type="button" class="btn-secondary" id="btn-cancel-voucher" style="padding:7px 16px;">Cancel</button>
+                  <button type="button" class="btn-primary" id="btn-save-voucher" style="padding:7px 22px;">Save</button>
                 </div>
 
-              </div>
-
-              <!-- Form Action Buttons -->
-              <div class="form-card-footer">
-                <button type="button" class="btn-danger" id="btn-delete-voucher" style="display: none; margin-right: auto;">
-                  <span>🗑️ Delete Voucher</span> <kbd>Alt+D</kbd>
-                </button>
-                <button type="button" class="btn-secondary" id="btn-cancel-voucher">Cancel <kbd>Esc</kbd></button>
-                <button type="button" class="btn-primary" id="btn-save-voucher">Accept &amp; Save <kbd>Ctrl+A</kbd></button>
               </div>
 
                             </div>
@@ -1665,13 +1617,14 @@
                   <button type="button" class="btn-secondary" id="ir-tab-alerts" style="padding:6px 14px; font-size:12.5px;">🔔 Alerts &amp; Reminders</button>
                   <button type="button" class="btn-secondary" id="ir-tab-events" style="padding:6px 14px; font-size:12.5px;">📅 Events</button>
                   <button type="button" class="btn-secondary" id="ir-btn-add-inv" style="padding:6px 14px; font-size:12.5px;">+ Add Instrument</button>
+                  <input type="search" id="ir-search-input" class="form-control" placeholder="Search ID, ledger, holder, provider..." style="flex:1; min-width:180px; max-width:300px; padding:6px 12px; font-size:12.5px;">
                   <span id="ir-reconcile-pill" style="margin-left:auto; align-self:center; font-size:12px; color:var(--text-muted); font-weight:600;"></span>
                 </div>
 
                 <div id="ir-pane-instruments">
                   <div class="table-container" style="border:1px solid var(--border-subtle); border-radius:10px; overflow:auto;">
                     <table class="modern-table">
-                      <thead><tr><th>ID</th><th>Type</th><th>Provider</th><th>Tally Ledger</th><th>A/C Ref</th><th style="text-align:right;">Principal</th><th style="text-align:center;">Rate %</th><th>Maturity</th><th>Tally Check</th><th style="text-align:center;">Action</th></tr></thead>
+                      <thead><tr><th>ID</th><th>Type</th><th>Provider</th><th>Holder</th><th>Tally Ledger</th><th>A/C Ref</th><th style="text-align:right;">Principal</th><th style="text-align:center;">Rate %</th><th>Maturity</th><th>Tally Check</th><th style="text-align:center;">Action</th></tr></thead>
                       <tbody id="ir-inv-tbody"></tbody>
                     </table>
                   </div>
@@ -1878,12 +1831,19 @@
               <!-- Filter & View Controls -->
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
                 <div class="recurring-filter-bar" style="margin-bottom:0;">
-                  <span style="font-size:12px; font-weight:700; color:var(--text-muted); margin-right:4px;">Decade Window:</span>
-                  <button type="button" class="filter-pill active" data-window="NEAR" id="proj-win-near">2024 - 2035 (Active Window)</button>
-                  <button type="button" class="filter-pill" data-window="MID" id="proj-win-mid">2036 - 2050 (Retirement Phase)</button>
+                  <span style="font-size:12px; font-weight:700; color:var(--text-muted); margin-right:4px;">Year Window:</span>
+                  <button type="button" class="filter-pill" data-window="PAST" id="proj-win-past">Past</button>
+                  <button type="button" class="filter-pill active" data-window="NEAR" id="proj-win-near">Present + 2 Yrs</button>
+                  <button type="button" class="filter-pill" data-window="FUTURE" id="proj-win-future">Future</button>
                   <button type="button" class="filter-pill" data-window="ALL" id="proj-win-all">All Years (2020 - 2082)</button>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
+                  <select id="proj-sort-select" class="form-control" style="height:32px; font-size:12px; width:195px;" title="Sort rows">
+                    <option value="SNO">Sort: Default (#)</option>
+                    <option value="MATURITY_MD">Sort: Maturity Month &amp; Day</option>
+                    <option value="MATURITY_FULL">Sort: Maturity Date (Full)</option>
+                    <option value="PRINCIPAL_DESC">Sort: Principal (High → Low)</option>
+                  </select>
                   <input type="text" id="proj-search-input" class="form-control" placeholder="Search policy, bank or nominee..." style="height:32px; font-size:12px; width:240px;">
                 </div>
               </div>
@@ -2977,9 +2937,16 @@
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Type</span><input id="ir-in-type" class="form-control" placeholder="BANK_FD / SGB / LIC" required></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Provider</span><input id="ir-in-provider" class="form-control" placeholder="SBI / KGB / LIC"></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Plan or series</span><input id="ir-in-plan" class="form-control" placeholder="e.g. Gold Bonds"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Holder name</span>
+          <select id="ir-in-holder" class="form-control">
+            <option value="">-- Select holder --</option>
+          </select>
+        </label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Account / Policy ref</span><input id="ir-in-acref" class="form-control" placeholder="Account or policy no."></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Tally company</span><input id="ir-in-company" class="form-control" placeholder="Tally company"></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Tally ledger</span><input id="ir-in-ledger" class="form-control" placeholder="Exact Tally ledger name"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Start date</span><input id="ir-in-start" class="form-control" type="date"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Maturity date</span><input id="ir-in-maturity" class="form-control" type="date"></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Term type</span>
           <select id="ir-in-term" class="form-control">
             <option value="FIXED">FIXED</option>
@@ -2988,10 +2955,20 @@
             <option value="RECURRING">RECURRING</option>
           </select>
         </label>
-        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Start date</span><input id="ir-in-start" class="form-control" type="date"></label>
-        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Maturity date</span><input id="ir-in-maturity" class="form-control" type="date"></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Principal (₹)</span><input id="ir-in-principal" class="form-control" type="number" step="0.01" min="0"></label>
-        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Units (e.g. grams)</span><input id="ir-in-units" class="form-control" type="number" step="0.001" min="0"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Approx. Int (₹)</span><input id="ir-in-approx-int" class="form-control" type="number" step="0.01" min="0" placeholder="e.g. 34150"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Payout frequency</span>
+          <select id="ir-in-payout-freq" class="form-control">
+            <option value="">-- Auto / Default --</option>
+            <option value="MONTHLY">Monthly (×12 / yr)</option>
+            <option value="QUARTERLY">Quarterly (×4 / yr)</option>
+            <option value="HALF_YEARLY">Half-Yearly (×2 / yr)</option>
+            <option value="YEARLY">Yearly (Annual)</option>
+            <option value="AT_MATURITY">At Maturity (One-time)</option>
+            <option value="AFTER_MATURITY_LIFETIME">After Maturity (Lifetime)</option>
+            <option value="NONE">None (Skip Matrix)</option>
+          </select>
+        </label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Interest rate (%)</span><input id="ir-in-rate" class="form-control" type="number" step="0.01" min="0" placeholder="7.5"></label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Rate type</span>
           <select id="ir-in-ratetype" class="form-control">
@@ -3000,7 +2977,11 @@
           </select>
         </label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Rate as of</span><input id="ir-in-rateasof" class="form-control" type="date"></label>
-        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Nominee</span><input id="ir-in-nominee" class="form-control" placeholder="Nominee name"></label>
+        <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Nominee</span>
+          <select id="ir-in-nominee" class="form-control">
+            <option value="">-- Select nominee --</option>
+          </select>
+        </label>
         <label style="display:flex; flex-direction:column; gap:4px;"><span class="form-label">Status</span>
           <select id="ir-in-status" class="form-control">
             <option value="ACTIVE">ACTIVE</option>
@@ -3010,17 +2991,18 @@
         </label>
       </div>
       <div id="ir-inv-dialog-error" role="alert" style="color:#ef4444; font-size:12.5px;"></div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--border-subtle); padding-top:14px;">
-        <button type="submit" class="btn-primary" id="ir-btn-save-inv" style="padding:8px 20px; font-weight:700;">Save investment</button>
+      <div style="display:flex; align-items:center; gap:10px; border-top:1px solid var(--border-subtle); padding-top:14px;">
+        <input id="ir-in-narration" class="form-control" type="text" placeholder="Narration / Notes (optional)" style="flex:1; min-width:0;">
+        <button type="submit" class="btn-primary" id="ir-btn-save-inv" style="padding:8px 20px; font-weight:700; white-space:nowrap;">Save investment</button>
       </div>
     </form>
   </dialog>
 
   <script src="tally-live.js?v=4"></script>
-  <script src="inv-register.js?v=9"></script>
+  <script src="inv-register.js?v=17"></script>
   <script src="report-export.js?v=1"></script>
   <script src="balance-sheet.js?v=2"></script>
-  <script src="dashboard-alerts.js?v=1"></script>
-  <script src="app.js?v=20261228_05"></script>
+  <script src="dashboard-alerts.js?v=3"></script>
+  <script src="app.js?v=20261229_04"></script>
 </body>
 </html>
