@@ -16,6 +16,7 @@ venv/
 backups/
 companies/
 activity_logs.json
+family_members.txt
 
 # Local XML/CSV data exports & snapshots
 *.xml
