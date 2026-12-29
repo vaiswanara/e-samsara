@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>e-Samsara — Family Handover Viewer</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --pos: #047857;
+      --pos-bg: #ecfdf5;
+      --neg: #b91c1c;
+      --neg-bg: #fef2f2;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 18px 56px;
+    }
+
+    /* Unlock Screen */
+    .unlock-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .unlock-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 32px 28px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .unlock-card h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .unlock-card p.lead {
+      margin: 0 0 24px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .drop-zone {
+      border: 2px dashed #cbd5e1;
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .drop-zone .dz-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .drop-zone .dz-sub {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-top: 4px;
+    }
+
+    .file-selected {
+      margin-top: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--pos);
+      word-break: break-all;
+    }
+
+    .pw-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="password"], input[type="text"], input[type="search"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .pw-toggle {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-soft);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .pw-toggle:hover { background: var(--surface-alt); color: var(--text); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: #cbd5e1;
+      padding: 8px 13px;
+      font-size: 13px;
+    }
+    .btn-secondary:hover { background: var(--surface-alt); }
+
+    .btn-danger {
+      background: var(--neg-bg);
+      color: var(--neg);
+      border-color: #fecaca;
+      padding: 8px 13px;
+      font-size: 13px;
+    }
+    .btn-danger:hover { background: #fee2e2; }
+
+    .error-box {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--neg-bg);
+      border: 1px solid #fecaca;
+      color: var(--neg);
+      font-size: 13px;
+      display: none;
+    }
+
+    .privacy-note {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-soft);
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    /* Dashboard */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: -0.02em;
+    }
+
+    .topbar .meta {
+      margin-top: 3px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .kpi-card.highlight {
+      border-color: #bfdbfe;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .kpi-value {
+      margin-top: 6px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--text-soft);
+    }
+
+    .val-pos { color: var(--pos); }
+    .val-neg { color: var(--neg); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { background: #e2e8f0; color: var(--text); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .search-bar {
+      margin-bottom: 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-bar input { max-width: 380px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .notes-box {
+      white-space: pre-wrap;
+      background: var(--warn-bg);
+      border: 1px solid #fde68a;
+      color: #78350f;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .contacts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .contact-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--surface-alt);
+    }
+
+    .contact-name { font-weight: 700; font-size: 14.5px; }
+    .contact-role { font-size: 12px; font-weight: 600; color: var(--primary); margin-bottom: 6px; }
+    .contact-line { font-size: 13px; color: var(--text-muted); margin-top: 3px; word-break: break-word; }
+    .contact-line a { color: var(--primary); text-decoration: none; }
+    .contact-line a:hover { text-decoration: underline; }
+
+    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: #f1f5f9;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .badge-active { background: var(--pos-bg); color: var(--pos); }
+    .badge-closed { background: #e2e8f0; color: #475569; }
+    .badge-out { background: var(--neg-bg); color: var(--neg); }
+    .badge-in { background: var(--pos-bg); color: var(--pos); }
+
+    .empty-state {
+      color: var(--text-soft);
+      font-size: 13.5px;
+      padding: 14px 4px;
+      margin: 0;
+    }
+
+    .sub-muted {
+      display: block;
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      body { background: #fff; }
+      .topbar-actions, .tabs, .search-bar { display: none !important; }
+      .panel { display: block !important; page-break-inside: avoid; }
+      .card, .topbar, .kpi-card { box-shadow: none; border-color: #cbd5e1; }
+      .container { max-width: 100%; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- UNLOCK SCREEN -->
+  <div id="unlock-screen" class="unlock-wrap">
+    <div class="unlock-card">
+      <div class="brand-badge">🔒 Encrypted Family Handover</div>
+      <h1>Open Financial Handbook</h1>
+      <p class="lead">Select your encrypted backup file (<code>.enc.json</code>) and enter the master password to view the family financial summary safely in your browser.</p>
+
+      <div class="field">
+        <label for="file-input">1. Encrypted Backup File</label>
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose encrypted backup file">
+          <div class="dz-title">Click to choose file or drag &amp; drop here</div>
+          <div class="dz-sub">Accepts <code>.enc.json</code> files created by e-Samsara</div>
+          <div id="selected-file-label" class="file-selected hidden"></div>
+        </div>
+        <input type="file" id="file-input" accept=".json,.enc.json,application/json" class="hidden" />
+      </div>
+
+      <div class="field">
+        <label for="password-input">2. Master Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="password-input" placeholder="Enter your master password" autocomplete="off" />
+          <button type="button" id="toggle-pw" class="pw-toggle">Show</button>
+        </div>
+      </div>
+
+      <button type="button" id="unlock-btn" class="btn btn-primary">Unlock &amp; View Summary</button>
+
+      <div id="error-box" class="error-box" role="alert"></div>
+
+      <div class="privacy-note">
+        <span>🛡️</span>
+        <span><strong>100% Offline &amp; Private:</strong> Your password and financial details never leave this device. Everything is decrypted locally inside your browser using AES-256-GCM encryption and cleared as soon as you lock or close this tab.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD SCREEN -->
+  <div id="dashboard-screen" class="container hidden">
+    <header class="topbar">
+      <div>
+        <h1 id="dash-title">Family Financial Handbook</h1>
+        <div class="meta" id="dash-meta"></div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-secondary" id="print-btn">🖨️ Print / Save PDF</button>
+        <button type="button" class="btn btn-danger" id="lock-btn">🔒 Lock &amp; Clear</button>
+      </div>
+    </header>
+
+    <section class="summary-grid" id="summary-grid"></section>
+
+    <nav class="tabs" aria-label="Handover sections">
+      <button type="button" class="tab-btn active" data-tab="overview">Overview &amp; Notes</button>
+      <button type="button" class="tab-btn" data-tab="banks">Cash &amp; Banks</button>
+      <button type="button" class="tab-btn" data-tab="investments">Investments &amp; Insurance</button>
+      <button type="button" class="tab-btn" data-tab="loans">Loans &amp; Receivables</button>
+      <button type="button" class="tab-btn" data-tab="recurring">Recurring Bills &amp; Income</button>
+    </nav>
+
+    <div class="search-bar">
+      <input type="search" id="search-input" placeholder="Search banks, policies, nominees, contacts, notes..." />
+    </div>
+
+    <section id="panel-overview" class="panel active"></section>
+    <section id="panel-banks" class="panel"></section>
+    <section id="panel-investments" class="panel"></section>
+    <section id="panel-loans" class="panel"></section>
+    <section id="panel-recurring" class="panel"></section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      let currentData = null;
+      let selectedFile = null;
+      let searchTerm = "";
+
+      const unlockScreen = document.getElementById("unlock-screen");
+      const dashboardScreen = document.getElementById("dashboard-screen");
+      const fileInput = document.getElementById("file-input");
+      const dropZone = document.getElementById("drop-zone");
+      const selectedFileLabel = document.getElementById("selected-file-label");
+      const passwordInput = document.getElementById("password-input");
+      const togglePw = document.getElementById("toggle-pw");
+      const unlockBtn = document.getElementById("unlock-btn");
+      const errorBox = document.getElementById("error-box");
+      const lockBtn = document.getElementById("lock-btn");
+      const printBtn = document.getElementById("print-btn");
+      const searchInput = document.getElementById("search-input");
+
+      function esc(val) {
+        return String(val == null ? "" : val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function maskAccount(raw) {
+        const s = String(raw || "").trim();
+        if (!s || s.length <= 4) return s;
+        return "XXXXX" + s.slice(-4);
+      }
+
+      function renderMaskedAccount(raw) {
+        const s = String(raw || "").trim();
+        if (!s) return "—";
+        if (s.length <= 4) return `<strong>${esc(s)}</strong>`;
+        const masked = maskAccount(s);
+        return `<span class="acct-mask-wrap" style="white-space:nowrap;">`
+          + `<strong class="acct-mask-val" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;" data-full="${esc(s)}" data-masked="${esc(masked)}" data-open="0">${esc(masked)}</strong>`
+          + `<button type="button" class="acct-toggle-btn" title="Show full account number" style="margin-left:6px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:6px; font-size:11px; font-weight:600; padding:1px 7px; cursor:pointer;">Show</button>`
+          + `</span>`;
+      }
+
+      function formatINR(num) {
+        const n = Number(num || 0);
+        if (!Number.isFinite(n)) return "₹0";
+        const abs = Math.abs(n).toLocaleString("en-IN", {
+          minimumFractionDigits: Math.abs(n % 1) > 0.004 ? 2 : 0,
+          maximumFractionDigits: 2,
+        });
+        return (n < 0 ? "-₹" : "₹") + abs;
+      }
+
+      function formatDate(iso) {
+        if (!iso) return "—";
+        const s = String(iso).slice(0, 10);
+        const parts = s.split("-");
+        if (parts.length !== 3) return esc(iso);
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const m = parseInt(parts[1], 10) - 1;
+        return `${parts[2]} ${months[m] || parts[1]} ${parts[0]}`;
+      }
+
+      function base64ToBytes(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.style.display = "block";
+      }
+
+      function clearError() {
+        errorBox.textContent = "";
+        errorBox.style.display = "none";
+      }
+
+      function matchesSearch(...fields) {
+        if (!searchTerm) return true;
+        const q = searchTerm.toLowerCase();
+        return fields.some((f) => String(f || "").toLowerCase().includes(q));
+      }
+
+      async function decryptEnvelope(envelope, password) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error("Your browser does not support secure decryption (Web Crypto API). Please use a modern Chrome, Edge, Firefox, or Safari browser.");
+        }
+        if (!envelope || envelope.format !== "esamsara-encrypted-handover") {
+          throw new Error("This file does not appear to be a valid e-Samsara encrypted handover backup.");
+        }
+        const kdf = envelope.kdf || {};
+        const iterations = Number(kdf.iterations || 250000);
+        const salt = base64ToBytes(kdf.salt);
+        const iv = base64ToBytes(envelope.iv);
+        const ciphertext = base64ToBytes(envelope.ciphertext);
+
+        const enc = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey(
+          "raw",
+          enc.encode(password),
+          { name: "PBKDF2" },
+          false,
+          ["deriveKey"]
+        );
+        const aesKey = await crypto.subtle.deriveKey(
+          {
+            name: "PBKDF2",
+            salt,
+            iterations,
+            hash: "SHA-256",
+          },
+          keyMaterial,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"]
+        );
+        const plainBuffer = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv },
+          aesKey,
+          ciphertext
+        );
+        const decoded = new TextDecoder().decode(plainBuffer);
+        return JSON.parse(decoded);
+      }
+
+      function renderSummary(data) {
+        const s = data.summary || {};
+        const grid = document.getElementById("summary-grid");
+        grid.innerHTML = `
+          <div class="kpi-card highlight">
+            <div class="kpi-label">Estimated Net Worth</div>
+            <div class="kpi-value ${Number(s.net_worth_estimate || 0) >= 0 ? "val-pos" : "val-neg"}">${formatINR(s.net_worth_estimate)}</div>
+            <div class="kpi-sub">Assets minus liabilities</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Cash &amp; Bank Balances</div>
+            <div class="kpi-value">${formatINR(s.total_cash_and_bank)}</div>
+            <div class="kpi-sub">${Number(s.cash_bank_count || 0)} accounts</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Investments &amp; Deposits</div>
+            <div class="kpi-value">${formatINR(s.total_investments)}</div>
+            <div class="kpi-sub">${Number(s.active_investments_count || 0)} active records</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Money Owed To Us</div>
+            <div class="kpi-value val-pos">${formatINR(s.total_receivables)}</div>
+            <div class="kpi-sub">${Number(s.receivables_count || 0)} items</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Loans &amp; Liabilities</div>
+            <div class="kpi-value val-neg">${formatINR(s.total_liabilities)}</div>
+            <div class="kpi-sub">${Number(s.liabilities_count || 0)} items</div>
+          </div>
+        `;
+      }
+
+      function renderOverview(data) {
+        const panel = document.getElementById("panel-overview");
+        const notes = String(data.emergency_notes || "").trim();
+        const contacts = (data.emergency_contacts || []).filter((c) =>
+          matchesSearch(c.name, c.role, c.phone, c.email, c.notes)
+        );
+        const members = (data.family_members || []).filter((m) => matchesSearch(m));
+        const counts = data.data_counts || {};
+
+        let contactsHtml = "";
+        if (contacts.length) {
+          contactsHtml = `<div class="contacts-grid">` + contacts.map((c) => `
+            <div class="contact-card">
+              <div class="contact-name">${esc(c.name || "Unnamed Contact")}</div>
+              ${c.role ? `<div class="contact-role">${esc(c.role)}</div>` : ""}
+              ${c.phone ? `<div class="contact-line">📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>` : ""}
+              ${c.email ? `<div class="contact-line">✉️ <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></div>` : ""}
+              ${c.notes ? `<div class="contact-line">${esc(c.notes)}</div>` : ""}
+            </div>
+          `).join("") + `</div>`;
+        } else {
+          contactsHtml = `<p class="empty-state">No trusted contacts recorded in this snapshot.</p>`;
+        }
+
+        const membersHtml = members.length
+          ? `<div class="chip-list">${members.map((m) => `<span class="chip">${esc(m)}</span>`).join("")}</div>`
+          : `<p class="empty-state">No family members listed.</p>`;
+
+        panel.innerHTML = `
+          <div class="card">
+            <h2>Important Instructions &amp; Emergency Notes</h2>
+            ${notes
+              ? `<div class="notes-box">${esc(notes)}</div>`
+              : `<p class="empty-state">No emergency notes were added to this backup.</p>`}
+          </div>
+          <div class="card">
+            <h2>Trusted Contacts (Whom to Call)</h2>
+            ${contactsHtml}
+          </div>
+          <div class="two-col">
+            <div class="card">
+              <h2>Family Members / Nominees</h2>
+              ${membersHtml}
+            </div>
+            <div class="card">
+              <h2>Snapshot Info</h2>
+              <p class="contact-line"><strong>Company:</strong> ${esc(data.company || "e-Samsara")}</p>
+              <p class="contact-line"><strong>Last Updated:</strong> ${esc(String(data.generated_at || "").replace("T", " "))}</p>
+              <p class="contact-line"><strong>Accounts / Ledgers:</strong> ${esc(counts.ledgers ?? 0)}</p>
+              <p class="contact-line"><strong>Recorded Vouchers:</strong> ${esc(counts.vouchers ?? 0)}</p>
+              ${counts.date_from ? `<p class="contact-line"><strong>Records Span:</strong> ${formatDate(counts.date_from)} to ${formatDate(counts.date_to)}</p>` : ""}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderBanks(data) {
+        const panel = document.getElementById("panel-banks");
+        const items = (data.cash_and_bank || []).filter((b) =>
+          matchesSearch(b.name, b.group, b.balance)
+        );
+        if (!items.length) {
+          panel.innerHTML = `<div class="card"><h2>Cash &amp; Bank Accounts</h2><p class="empty-state">No matching accounts found.</p></div>`;
+          return;
+        }
+        const total = items.reduce((sum, i) => sum + Number(i.balance || 0), 0);
+        panel.innerHTML = `
+          <div class="card">
+            <h2>Cash &amp; Bank Accounts <span class="badge">${items.length} shown</span></h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account Name</th>
+                    <th>Type</th>
+                    <th class="num">Current Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map((b) => `
+                    <tr>
+                      <td><strong>${esc(b.name)}</strong></td>
+                      <td>${esc(b.group)}</td>
+                      <td class="num ${Number(b.balance) < 0 ? "val-neg" : ""}">${formatINR(b.balance)}</td>
+                    </tr>
+                  `).join("")}
+                  <tr>
+                    <td colspan="2"><strong>Total (shown)</strong></td>
+                    <td class="num"><strong>${formatINR(total)}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderInvestments(data) {
+        const panel = document.getElementById("panel-investments");
+        const items = (data.investments || []).filter((inv) =>
+          matchesSearch(inv.title, inv.provider, inv.type, inv.account_ref, inv.tally_ledger, inv.holder_name, inv.nominee, inv.status, inv.notes)
+        );
+        const events = (data.upcoming_events || []).filter((ev) =>
+          matchesSearch(ev.investment_title, ev.event_type, ev.due_date, ev.beneficiary, ev.frequency)
+        );
+
+        let invHtml = "";
+        if (!items.length) {
+          invHtml = `<p class="empty-state">No matching investments or policies found.</p>`;
+        } else {
+          invHtml = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Investment / Policy</th>
+                    <th>Ref / Account No.</th>
+                    <th>Holder &amp; Nominee</th>
+                    <th>Dates &amp; Rate</th>
+                    <th>Status</th>
+                    <th class="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map((inv) => {
+                    const amt = Number(inv.principal || 0) > 0 ? inv.principal : (inv.live_ledger_balance || 0);
+                    const isClosed = ["CLOSED", "MATURED", "SURRENDERED", "CANCELLED"].includes(String(inv.status || "").toUpperCase());
+                    return `
+                      <tr>
+                        <td>
+                          <strong>${esc(inv.title)}</strong>
+                          ${inv.provider ? `<span class="sub-muted">${esc(inv.provider)}</span>` : ""}
+                          <span class="sub-muted">${esc(inv.type)}</span>
+                          ${inv.notes ? `<span class="sub-muted">${esc(inv.notes)}</span>` : ""}
+                        </td>
+                        <td>
+                          ${inv.account_ref ? renderMaskedAccount(inv.account_ref) : "—"}
+                          ${inv.tally_ledger ? `<span class="sub-muted">Ledger: ${esc(inv.tally_ledger)}</span>` : ""}
+                        </td>
+                        <td>
+                          ${inv.holder_name ? `<div>Holder: ${esc(inv.holder_name)}</div>` : ""}
+                          ${inv.nominee ? `<div class="sub-muted">Nominee: <strong>${esc(inv.nominee)}</strong></div>` : `<div class="sub-muted">Nominee: —</div>`}
+                        </td>
+                        <td>
+                          ${inv.start_date ? `<div>Start: ${formatDate(inv.start_date)}</div>` : ""}
+                          ${inv.maturity_date ? `<div>Mat.: <strong>${formatDate(inv.maturity_date)}</strong></div>` : ""}
+                          ${Number(inv.roi || 0) > 0 ? `<span class="sub-muted">${esc(inv.roi)}% p.a. ${inv.payout_frequency ? `(${esc(inv.payout_frequency)})` : ""}</span>` : ""}
+                        </td>
+                        <td><span class="badge ${isClosed ? "badge-closed" : "badge-active"}">${esc(inv.status || "ACTIVE")}</span></td>
+                        <td class="num">
+                          <strong>${formatINR(amt)}</strong>
+                          ${inv.maturity_amount && Number(inv.maturity_amount) !== Number(amt) ? `<span class="sub-muted">Mat: ${formatINR(inv.maturity_amount)}</span>` : ""}
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        let eventsHtml = "";
+        if (events.length) {
+          eventsHtml = `
+            <div class="card">
+              <h2>Scheduled Payouts &amp; Reminders <span class="badge">${events.length}</span></h2>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Due Date</th>
+                      <th>Investment</th>
+                      <th>Event</th>
+                      <th>Frequency</th>
+                      <th>Beneficiary</th>
+                      <th class="num">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${events.map((ev) => `
+                      <tr>
+                        <td>${formatDate(ev.due_date)}</td>
+                        <td><strong>${esc(ev.investment_title)}</strong></td>
+                        <td>${esc(ev.event_type)}</td>
+                        <td>${esc(ev.frequency)}</td>
+                        <td>${esc(ev.beneficiary || "—")}</td>
+                        <td class="num">${Number(ev.amount || 0) > 0 ? formatINR(ev.amount) : "—"}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+
+        panel.innerHTML = `
+          <div class="card">
+            <h2>Investments, Deposits &amp; Insurance <span class="badge">${items.length} shown</span></h2>
+            ${invHtml}
+          </div>
+          ${eventsHtml}
+        `;
+      }
+
+      function renderLoans(data) {
+        const panel = document.getElementById("panel-loans");
+        const rec = (data.receivables || []).filter((r) => matchesSearch(r.name, r.group));
+        const liab = (data.liabilities || []).filter((l) => matchesSearch(l.name, l.group));
+
+        const makeTable = (rows, emptyMsg, cls) => {
+          if (!rows.length) return `<p class="empty-state">${emptyMsg}</p>`;
+          const total = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+          return `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name / Account</th><th>Group</th><th class="num">Amount</th></tr></thead>
+                <tbody>
+                  ${rows.map((r) => `
+                    <tr>
+                      <td><strong>${esc(r.name)}</strong></td>
+                      <td>${esc(r.group)}</td>
+                      <td class="num ${cls}">${formatINR(r.amount)}</td>
+                    </tr>
+                  `).join("")}
+                  <tr>
+                    <td colspan="2"><strong>Total</strong></td>
+                    <td class="num ${cls}"><strong>${formatINR(total)}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `;
+        };
+
+        panel.innerHTML = `
+          <div class="two-col">
+            <div class="card">
+              <h2>Money Owed To Us (Receivables)</h2>
+              ${makeTable(rec, "No receivables recorded.", "val-pos")}
+            </div>
+            <div class="card">
+              <h2>Loans &amp; Liabilities (To Pay)</h2>
+              ${makeTable(liab, "No loans or liabilities recorded.", "val-neg")}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRecurring(data) {
+        const panel = document.getElementById("panel-recurring");
+        const items = (data.recurring_rules || []).filter((r) =>
+          matchesSearch(r.title, r.frequency, r.narration, r.debit_ledger, r.credit_ledger, r.flow_type)
+        );
+        if (!items.length) {
+          panel.innerHTML = `<div class="card"><h2>Recurring Bills &amp; Income</h2><p class="empty-state">No active recurring rules found.</p></div>`;
+          return;
+        }
+        panel.innerHTML = `
+          <div class="card">
+            <h2>Active Recurring Bills, EMIs &amp; Income <span class="badge">${items.length} shown</span></h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Schedule</th>
+                    <th>Accounts</th>
+                    <th class="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map((r) => {
+                    const isIn = String(r.flow_type || "").toUpperCase() === "INFLOW";
+                    return `
+                      <tr>
+                        <td>
+                          <strong>${esc(r.title)}</strong>
+                          ${r.narration ? `<span class="sub-muted">${esc(r.narration)}</span>` : ""}
+                        </td>
+                        <td><span class="badge ${isIn ? "badge-in" : "badge-out"}">${isIn ? "Income" : "Payment"}</span></td>
+                        <td>${esc(r.frequency)} (Day ${esc(r.due_day)})</td>
+                        <td class="sub-muted">${esc(r.debit_ledger)} → ${esc(r.credit_ledger)}</td>
+                        <td class="num ${isIn ? "val-pos" : ""}">${formatINR(r.amount)}</td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAll() {
+        if (!currentData) return;
+        document.getElementById("dash-title").textContent = `${currentData.company || "e-Samsara"} — Family Financial Handbook`;
+        document.getElementById("dash-meta").textContent = `Last updated: ${String(currentData.generated_at || "").replace("T", " ")} • Read-only encrypted snapshot`;
+        renderSummary(currentData);
+        renderOverview(currentData);
+        renderBanks(currentData);
+        renderInvestments(currentData);
+        renderLoans(currentData);
+        renderRecurring(currentData);
+      }
+
+      function setFile(file) {
+        selectedFile = file || null;
+        clearError();
+        if (selectedFile) {
+          selectedFileLabel.textContent = `Selected: ${selectedFile.name}`;
+          selectedFileLabel.classList.remove("hidden");
+        } else {
+          selectedFileLabel.textContent = "";
+          selectedFileLabel.classList.add("hidden");
+        }
+      }
+
+      dropZone.addEventListener("click", () => fileInput.click());
+      dropZone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+      });
+      fileInput.addEventListener("change", () => setFile(fileInput.files && fileInput.files[0]));
+      dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+      dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          setFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      togglePw.addEventListener("click", () => {
+        const isPw = passwordInput.type === "password";
+        passwordInput.type = isPw ? "text" : "password";
+        togglePw.textContent = isPw ? "Hide" : "Show";
+      });
+
+      async function handleUnlock() {
+        clearError();
+        if (!selectedFile) {
+          showError("Please select your encrypted backup file (.enc.json) first.");
+          return;
+        }
+        const pw = passwordInput.value;
+        if (!pw) {
+          showError("Please enter the master password.");
+          passwordInput.focus();
+          return;
+        }
+        unlockBtn.disabled = true;
+        unlockBtn.textContent = "Decrypting...";
+        try {
+          const text = await selectedFile.text();
+          let envelope;
+          try {
+            envelope = JSON.parse(text);
+          } catch (_) {
+            throw new Error("The selected file is not valid JSON.");
+          }
+          const payload = await decryptEnvelope(envelope, pw);
+          if (!payload || payload.schema !== "esamsara-family-handover") {
+            throw new Error("Decrypted file format is not recognized.");
+          }
+          currentData = payload;
+          passwordInput.value = "";
+          unlockScreen.classList.add("hidden");
+          dashboardScreen.classList.remove("hidden");
+          renderAll();
+        } catch (err) {
+          const msg = err && err.name === "OperationError"
+            ? "Incorrect password or the backup file has been modified. Please try again."
+            : (err && err.message ? err.message : "Could not unlock this file.");
+          showError(msg);
+        } finally {
+          unlockBtn.disabled = false;
+          unlockBtn.textContent = "Unlock & View Summary";
+        }
+      }
+
+      unlockBtn.addEventListener("click", handleUnlock);
+      passwordInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") handleUnlock();
+      });
+
+      lockBtn.addEventListener("click", () => {
+        currentData = null;
+        searchTerm = "";
+        searchInput.value = "";
+        passwordInput.value = "";
+        dashboardScreen.classList.add("hidden");
+        unlockScreen.classList.remove("hidden");
+        clearError();
+      });
+
+      printBtn.addEventListener("click", () => window.print());
+
+      searchInput.addEventListener("input", () => {
+        searchTerm = searchInput.value.trim();
+        renderOverview(currentData);
+        renderBanks(currentData);
+        renderInvestments(currentData);
+        renderLoans(currentData);
+        renderRecurring(currentData);
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+        });
+      });
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest(".acct-toggle-btn");
+        if (!btn) return;
+        const wrap = btn.closest(".acct-mask-wrap");
+        const val = wrap ? wrap.querySelector(".acct-mask-val") : null;
+        if (!val) return;
+        const open = val.dataset.open === "1";
+        val.dataset.open = open ? "0" : "1";
+        val.textContent = open ? val.dataset.masked : val.dataset.full;
+        btn.textContent = open ? "Show" : "Hide";
+        btn.title = open ? "Show full account number" : "Hide account number";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -8,7 +8,7 @@
   <link rel="shortcut icon" href="favicon.ico?v=4">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=4">
   <link rel="manifest" href="manifest.json?v=5" crossorigin="use-credentials">
-  <link rel="stylesheet" href="style.css?v=20261229_01">
+  <link rel="stylesheet" href="style.css?v=20261229_03">
 </head>
 <body>
 
@@ -1202,6 +1202,9 @@
                 <button type="button" class="master-tab-btn active" data-tab="tab-settings-backup" id="tab-btn-settings-backup">
                   <span>💾 Backup, Export &amp; Import</span>
                 </button>
+                <button type="button" class="master-tab-btn" data-tab="tab-settings-handover" id="tab-btn-settings-handover">
+                  <span>🔒 Family Handover</span>
+                </button>
                 <button type="button" class="master-tab-btn" data-tab="tab-settings-general" id="tab-btn-settings-general">
                   <span>⚙️ General Preferences</span>
                 </button>
@@ -1459,6 +1462,53 @@
 
                   <div style="font-size: 12px; color: var(--text-muted); margin-top: 14px; line-height: 1.6;">
                     ℹ️ General preferences are pre-configured to match your Tally household setup. Settings are saved instantly.
+                  </div>
+                </div>
+              </div>
+
+              <!-- TAB 3: Family Handover (Dedicated Encrypted Backup & Viewer Tab) -->
+              <div id="tab-settings-handover" class="master-tab-content">
+                <div class="settings-box" style="max-width: 900px;">
+                  <div class="settings-box-header">
+                    <div class="settings-box-title">
+                      <span class="box-icon">🔒</span>
+                      <span>Family Handover (Encrypted Backup &amp; Viewer)</span>
+                    </div>
+                    <span class="settings-box-desc">Keep a safe, password-protected financial handbook for your spouse / family in Google Drive.</span>
+                  </div>
+
+                  <div class="export-options-list">
+                    <div class="export-card-item" style="border: 1px solid rgba(29, 78, 216, 0.35); background: rgba(29, 78, 216, 0.04); border-radius: 10px;">
+                      <div class="export-card-info">
+                        <div class="export-card-name">Create Encrypted Snapshot (<code>.enc.json</code>)</div>
+                        <div class="export-card-sub">Bundles Cash &amp; Banks, Investments &amp; Insurance (with nominees), Loans &amp; Receivables, Recurring items, Trusted Contacts, and Emergency Notes — encrypted locally inside your browser using <strong>AES-256-GCM</strong>.</div>
+                      </div>
+                      <div class="export-card-actions">
+                        <button type="button" class="btn-primary" id="btn-open-family-handover">🔒 Create Encrypted Backup...</button>
+                      </div>
+                    </div>
+
+                    <div class="export-card-item">
+                      <div class="export-card-info">
+                        <div class="export-card-name">Standalone Offline Viewer HTML</div>
+                        <div class="export-card-sub">Download <code>eSamsara_Family_Handover_Viewer.html</code> to keep beside your encrypted backup in Google Drive. Works completely offline in any modern browser.</div>
+                      </div>
+                      <div class="export-card-actions">
+                        <button type="button" class="btn-secondary" id="btn-download-handover-viewer">📄 Download Viewer HTML</button>
+                      </div>
+                    </div>
+
+                    <div class="export-card-item" style="flex-direction: column; align-items: stretch; gap: 8px; background: var(--bg-card);">
+                      <div class="export-card-name">How It Works</div>
+                      <ol style="margin: 0; padding-left: 20px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7;">
+                        <li>Create a folder in your spouse's Google Drive (e.g., <code>Family Financial Handover</code>) and share it with your account as <strong>Editor</strong>.</li>
+                        <li>Click <strong>Create Encrypted Backup...</strong> and save both the backup and viewer HTML into that folder. With the <strong>Latest</strong> option checked, <code>eSamsara_Family_Handover_Latest.enc.json</code> always holds the newest copy alongside dated backups.</li>
+                        <li>To view anytime, open <code>eSamsara_Family_Handover_Viewer.html</code>, select the <code>.enc.json</code> file, and enter your master password.</li>
+                      </ol>
+                      <div style="font-size: 12px; color: #b45309; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 7px; padding: 8px 10px; margin-top: 4px;">
+                        Safety tip: Keep a password <strong>hint</strong> in a safe physical place (diary / bank locker), and enable <strong>Google Inactive Account Manager</strong> as an extra backup.
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2998,11 +3048,81 @@
     </form>
   </dialog>
 
+  <dialog id="dialog-family-handover" style="max-width:740px; width:94vw; border:1px solid var(--border-subtle); border-radius:12px; padding:0; background:var(--bg-card); color:var(--text-main); box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+    <form id="fh-form" style="padding:20px 22px; display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border-subtle); padding-bottom:10px;">
+        <div>
+          <h3 style="margin:0; font-size:17px;">🔒 Create Encrypted Family Handover Backup</h3>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">Encrypted locally inside your browser with AES-256-GCM. No password is ever stored or sent.</div>
+          <div id="fh-last-exported" style="font-size:11.5px; color:var(--text-muted); margin-top:4px;"></div>
+        </div>
+        <button type="button" class="btn-secondary" id="fh-btn-close" style="padding:5px 10px;">Close</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <label style="display:flex; flex-direction:column; gap:4px;">
+          <span class="form-label">Master Password (min 8 chars) *</span>
+          <input id="fh-password" type="password" class="form-control" autocomplete="new-password" placeholder="Enter strong passphrase" required />
+        </label>
+        <label style="display:flex; flex-direction:column; gap:4px;">
+          <span class="form-label">Confirm Master Password *</span>
+          <input id="fh-password-confirm" type="password" class="form-control" autocomplete="new-password" placeholder="Re-enter passphrase" required />
+        </label>
+      </div>
+      <div style="font-size:11.5px; color:#b45309; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); border-radius:7px; padding:8px 10px;">
+        Important: If this password is forgotten, the encrypted file cannot be recovered by anyone. Keep a password hint in a safe physical location (e.g., diary or bank locker).
+      </div>
+
+      <label style="display:flex; flex-direction:column; gap:4px;">
+        <span class="form-label">Emergency Notes &amp; Instructions (saved locally for future exports)</span>
+        <textarea id="fh-notes" class="form-control" rows="4" placeholder="Where original policy papers/bonds are kept, bank locker info, important instructions for your family..."></textarea>
+      </label>
+
+      <div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+          <span class="form-label" style="margin:0;">Trusted Contacts (Whom to Call)</span>
+          <button type="button" class="btn-secondary" id="fh-btn-add-contact" style="font-size:12px; padding:4px 10px;">+ Add Contact</button>
+        </div>
+        <div id="fh-contacts-list"></div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--border-subtle); padding-top:10px;">
+        <label style="display:flex; flex-direction:column; gap:4px;">
+          <span class="form-label">Optional: Google Drive Sync Folder Path (leave blank to download in browser)</span>
+          <input id="fh-drive-folder" type="text" class="form-control" placeholder="e.g. G:\My Drive\Family Handover" />
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+          <input id="fh-export-pdf" type="checkbox" checked style="width:15px; height:15px;" />
+          <span>Also create password-protected PDF (<strong>AES-256</strong>) using the same password</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-muted); padding-left:22px; cursor:pointer;">
+          <input id="fh-pdf-mask-accounts" type="checkbox" checked style="width:14px; height:14px;" />
+          <span>Mask account/policy numbers in PDF (show last 4 digits only)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+          <input id="fh-save-latest" type="checkbox" checked style="width:15px; height:15px;" />
+          <span>Also update <code>Latest</code> copies (keeps dated backups too)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+          <input id="fh-include-viewer" type="checkbox" checked style="width:15px; height:15px;" />
+          <span>Also save <code>eSamsara_Family_Handover_Viewer.html</code> into the same folder</span>
+        </label>
+      </div>
+
+      <div id="fh-status" role="status" style="font-size:12.5px; min-height:18px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--border-subtle); padding-top:12px;">
+        <button type="submit" class="btn-primary" id="fh-btn-export" style="padding:8px 18px; font-weight:700;">🔒 Encrypt &amp; Export Backup</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="tally-live.js?v=4"></script>
-  <script src="inv-register.js?v=17"></script>
+  <script src="inv-register.js?v=19"></script>
   <script src="report-export.js?v=1"></script>
   <script src="balance-sheet.js?v=2"></script>
   <script src="dashboard-alerts.js?v=3"></script>
-  <script src="app.js?v=20261229_04"></script>
+  <script src="family-handover.js?v=3"></script>
+  <script src="app.js?v=20261229_07"></script>
 </body>
 </html>

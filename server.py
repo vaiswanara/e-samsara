@@ -15,6 +15,7 @@ from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
 import db_manager
+import family_handover
 import investments_register
 import tally_income
 import tally_live
@@ -155,6 +156,14 @@ def investment_register_path():
         os.makedirs(COMPANIES_DIR, exist_ok=True)
         return Path(COMPANIES_DIR) / f"{safe}.investments.json"
     return Path(DB_PATH).with_suffix(".investments.json")
+
+
+def handover_meta_path():
+    if ACTIVE_COMPANY:
+        safe = _safe_company_filename(ACTIVE_COMPANY)[:-3]
+        os.makedirs(COMPANIES_DIR, exist_ok=True)
+        return str(Path(COMPANIES_DIR) / f"{safe}.handover_meta.json")
+    return str(Path(DB_PATH).with_suffix(".handover_meta.json"))
 
 
 def push_history_path(company_name=None):
@@ -425,6 +434,10 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                     self.handle_export_db()
                 elif path == "/api/backup/export/mobile-masters":
                     self.handle_export_mobile_masters(conn)
+                elif path == "/api/backup/handover/meta":
+                    self.handle_get_handover_meta()
+                elif path == "/api/backup/export/handover-viewer":
+                    self.handle_export_handover_viewer()
                 elif path == "/api/logs":
                     self.handle_get_logs()
                 elif path == "/api/logs/export":
@@ -557,6 +570,12 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
                     self.handle_sync_projections_from_investments(conn)
                 elif path == "/api/backup/auto":
                     self.handle_auto_backup(conn)
+                elif path == "/api/backup/handover/snapshot":
+                    self.handle_build_handover_snapshot(conn, data)
+                elif path == "/api/backup/handover/save-to-folder":
+                    self.handle_save_handover_to_folder(data)
+                elif path == "/api/backup/handover/export-pdf":
+                    self.handle_export_handover_pdf(conn, data)
                 elif path == "/api/masters/sync-tally":
                     self.handle_sync_tally_masters(conn, data)
                 elif path == "/api/tally-live/import":
@@ -3752,6 +3771,144 @@ class SamsaraHandler(http.server.SimpleHTTPRequestHandler):
         json_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
         log_activity("EXPORT_MOBILE_MASTERS", f"Exported {len(ledgers)} ledgers & {len(accounts)} Cash/Bank accounts", "export")
         self.send_file_download(json_bytes, "application/json; charset=utf-8", "esamsara_masters.json")
+
+    def handle_get_handover_meta(self):
+        meta = family_handover.load_handover_meta(handover_meta_path())
+        meta["company"] = ACTIVE_COMPANY or "e-Samsara"
+        meta["family_members"] = family_handover.read_family_members(
+            os.path.join(BASE_DIR, "family_members.txt")
+        )
+        self.send_json(meta)
+
+    def handle_export_handover_viewer(self):
+        viewer_path = os.path.join(UI_DIR, "family_handover_viewer.html")
+        if not os.path.isfile(viewer_path):
+            self.send_json({"error": "Handover viewer template not found."}, 404)
+            return
+        with open(viewer_path, "rb") as fh:
+            html_bytes = fh.read()
+        log_activity("EXPORT_HANDOVER_VIEWER", "Downloaded standalone Family Handover Viewer HTML", "export")
+        self.send_file_download(html_bytes, "text/html; charset=utf-8", "eSamsara_Family_Handover_Viewer.html")
+
+    def handle_build_handover_snapshot(self, conn, data):
+        meta_file = handover_meta_path()
+        save_meta = bool(data.get("save_meta", True))
+        notes = str(data.get("emergency_notes") or "")
+        contacts = data.get("contacts") if isinstance(data.get("contacts"), list) else []
+        drive_folder = str(data.get("drive_folder_path") or "").strip().strip('"')
+        if save_meta:
+            saved = family_handover.save_handover_meta(meta_file, {
+                "emergency_notes": notes,
+                "contacts": contacts,
+                "drive_folder_path": drive_folder,
+                "last_exported_at": datetime.now().isoformat(timespec="seconds"),
+            })
+            notes = saved["emergency_notes"]
+            contacts = saved["contacts"]
+        snapshot = family_handover.build_handover_snapshot(
+            conn,
+            company_name=ACTIVE_COMPANY or "e-Samsara",
+            register_path=str(investment_register_path()),
+            family_members_path=os.path.join(BASE_DIR, "family_members.txt"),
+            emergency_notes=notes,
+            contacts=contacts,
+        )
+        log_activity(
+            "EXPORT_HANDOVER_SNAPSHOT",
+            f"Prepared encrypted Family Handover snapshot for {snapshot['company']}",
+            "export",
+        )
+        self.send_json(snapshot)
+
+    def handle_save_handover_to_folder(self, data):
+        folder = str(data.get("folder_path") or "").strip().strip('"')
+        filename = os.path.basename(str(data.get("filename") or "").strip())
+        envelope = data.get("envelope")
+        include_viewer = bool(data.get("include_viewer", True))
+        save_latest_copy = bool(data.get("save_latest_copy", True))
+        if not folder or not os.path.isdir(folder):
+            self.send_json({"error": f"Folder not found: {folder or '(empty)'}"}, 400)
+            return
+        if not filename or not filename.endswith(".enc.json"):
+            self.send_json({"error": "Invalid encrypted backup filename."}, 400)
+            return
+        if not isinstance(envelope, dict) or envelope.get("format") != "esamsara-encrypted-handover":
+            self.send_json({"error": "Invalid encrypted backup payload."}, 400)
+            return
+        target_file = os.path.join(folder, filename)
+        with open(target_file, "w", encoding="utf-8") as fh:
+            json.dump(envelope, fh, ensure_ascii=False, indent=2)
+        saved_files = [target_file]
+        if save_latest_copy:
+            latest_file = os.path.join(folder, "eSamsara_Family_Handover_Latest.enc.json")
+            if os.path.normcase(os.path.abspath(latest_file)) != os.path.normcase(os.path.abspath(target_file)):
+                with open(latest_file, "w", encoding="utf-8") as fh:
+                    json.dump(envelope, fh, ensure_ascii=False, indent=2)
+                saved_files.append(latest_file)
+        if include_viewer:
+            viewer_src = os.path.join(UI_DIR, "family_handover_viewer.html")
+            if os.path.isfile(viewer_src):
+                viewer_dst = os.path.join(folder, "eSamsara_Family_Handover_Viewer.html")
+                with open(viewer_src, "rb") as src, open(viewer_dst, "wb") as dst:
+                    dst.write(src.read())
+                saved_files.append(viewer_dst)
+        family_handover.save_handover_meta(handover_meta_path(), {
+            "drive_folder_path": folder,
+            "last_exported_at": datetime.now().isoformat(timespec="seconds"),
+        })
+        log_activity("SAVE_HANDOVER_FOLDER", f"Saved encrypted handover backup to {target_file}", "export")
+        self.send_json({"ok": True, "saved_files": saved_files})
+
+    def handle_export_handover_pdf(self, conn, data):
+        password = str(data.get("password") or "")
+        if len(password) < 8:
+            self.send_json({"error": "PDF password must be at least 8 characters."}, 400)
+            return
+        folder = str(data.get("folder_path") or "").strip().strip('"')
+        filename = os.path.basename(str(data.get("filename") or "").strip())
+        save_latest_copy = bool(data.get("save_latest_copy", True))
+        mask_accounts = bool(data.get("mask_accounts", True))
+        notes = str(data.get("emergency_notes") or "")
+        contacts = data.get("contacts") if isinstance(data.get("contacts"), list) else []
+
+        snapshot = family_handover.build_handover_snapshot(
+            conn,
+            company_name=ACTIVE_COMPANY or "e-Samsara",
+            register_path=str(investment_register_path()),
+            family_members_path=os.path.join(BASE_DIR, "family_members.txt"),
+            emergency_notes=notes,
+            contacts=contacts,
+        )
+        pdf_bytes = family_handover.build_handover_pdf(
+            snapshot,
+            password=password,
+            mask_accounts=mask_accounts,
+        )
+        if not filename or not filename.lower().endswith(".pdf"):
+            safe_co = "".join(c if c.isalnum() or c in ("_", "-") else "_" for c in snapshot["company"])
+            date_str = datetime.now().strftime("%Y-%m-%d")
+            filename = f"eSamsara_Family_Handover_{safe_co}_{date_str}.pdf"
+
+        if folder:
+            if not os.path.isdir(folder):
+                self.send_json({"error": f"Folder not found: {folder}"}, 400)
+                return
+            target_file = os.path.join(folder, filename)
+            with open(target_file, "wb") as fh:
+                fh.write(pdf_bytes)
+            saved_files = [target_file]
+            if save_latest_copy:
+                latest_file = os.path.join(folder, "eSamsara_Family_Handover_Latest.pdf")
+                if os.path.normcase(os.path.abspath(latest_file)) != os.path.normcase(os.path.abspath(target_file)):
+                    with open(latest_file, "wb") as fh:
+                        fh.write(pdf_bytes)
+                    saved_files.append(latest_file)
+            log_activity("EXPORT_HANDOVER_PDF", f"Saved password-protected PDF to {target_file}", "export")
+            self.send_json({"ok": True, "saved_files": saved_files})
+            return
+
+        log_activity("EXPORT_HANDOVER_PDF", f"Downloaded password-protected PDF ({filename})", "export")
+        self.send_file_download(pdf_bytes, "application/pdf", filename)
 
     def handle_get_logs(self):
         logs = read_activity_logs()

@@ -56,6 +56,48 @@
       td.style.color = "var(--text-muted)";
       return;
     }
+    function maskAccountRef(raw) {
+      const s = String(raw || "").trim();
+      if (!s || s.length <= 4) return s;
+      return "XXXXX" + s.slice(-4);
+    }
+
+    function appendMaskedAccountCell(tr, rawVal) {
+      const td = tr.insertCell();
+      const s = String(rawVal || "").trim();
+      if (!s) {
+        td.textContent = "—";
+        return td;
+      }
+      if (s.length <= 4) {
+        td.textContent = s;
+        td.style.fontFamily = "var(--font-mono, monospace)";
+        return td;
+      }
+      const span = document.createElement("span");
+      span.style.fontFamily = "var(--font-mono, monospace)";
+      span.style.whiteSpace = "nowrap";
+      const masked = maskAccountRef(s);
+      span.textContent = masked;
+      let revealed = false;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-action-icon";
+      btn.title = "Show full account number";
+      btn.textContent = "👁";
+      btn.style.cssText = "margin-left:5px; padding:1px 4px; font-size:11px; opacity:0.75; vertical-align:middle;";
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        revealed = !revealed;
+        span.textContent = revealed ? s : masked;
+        btn.textContent = revealed ? "🙈" : "👁";
+        btn.title = revealed ? "Hide account number" : "Show full account number";
+      };
+      td.style.whiteSpace = "nowrap";
+      td.append(span, btn);
+      return td;
+    }
+
     for (const item of items) {
       const tr = invBody.insertRow();
       cell(tr, item.investment_id);
@@ -63,7 +105,7 @@
       cell(tr, item.provider);
       cell(tr, item.holder_name || "—");
       cell(tr, item.tally_ledger);
-      cell(tr, item.account_ref || "—");
+      appendMaskedAccountCell(tr, item.account_ref);
       cell(tr, item.principal ? inr(item.principal) : "—", "right");
       cell(tr, item.rate_percent || "—", "center");
       cell(tr, item.maturity_date || "—");

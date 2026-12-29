@@ -4585,9 +4585,43 @@ function setupSettingsTabs(initialTab) {
       document.querySelectorAll("#screen-settings .master-tab-content").forEach(c => c.classList.toggle("active", c.id === tabId));
     };
   });
-  const initBtn = document.getElementById(initialTab === "tab-settings-general" ? "tab-btn-settings-general" : "tab-btn-settings-backup");
+  const initBtnId = initialTab === "tab-settings-general"
+    ? "tab-btn-settings-general"
+    : (initialTab === "tab-settings-handover" ? "tab-btn-settings-handover" : "tab-btn-settings-backup");
+  const initBtn = document.getElementById(initBtnId);
   if (initBtn) initBtn.click();
 }
+
+function maskAccountNumber(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length <= 4) return s;
+  return "XXXXX" + s.slice(-4);
+}
+
+function renderMaskedAccountHtml(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "—";
+  if (s.length <= 4) return htmlEscapeText(s);
+  const masked = maskAccountNumber(s);
+  return `<span class="masked-acct-wrap" style="white-space:nowrap;">`
+    + `<span class="masked-acct-val" data-full="${htmlEscapeText(s)}" data-masked="${htmlEscapeText(masked)}" data-revealed="0">${htmlEscapeText(masked)}</span>`
+    + `<button type="button" class="btn-action-icon btn-toggle-acct" title="Show full account number" style="margin-left:5px; padding:1px 4px; font-size:11px; opacity:0.75; vertical-align:middle;">👁</button>`
+    + `</span>`;
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".btn-toggle-acct");
+  if (!btn) return;
+  e.stopPropagation();
+  const wrap = btn.closest(".masked-acct-wrap");
+  const valEl = wrap ? wrap.querySelector(".masked-acct-val") : null;
+  if (!valEl) return;
+  const revealed = valEl.dataset.revealed === "1";
+  valEl.dataset.revealed = revealed ? "0" : "1";
+  valEl.textContent = revealed ? valEl.dataset.masked : valEl.dataset.full;
+  btn.textContent = revealed ? "👁" : "🙈";
+  btn.title = revealed ? "Show full account number" : "Hide account number";
+});
 
 function setupExportHandlers() {
   const btnXml = document.getElementById("btn-export-tally-xml");
@@ -5618,7 +5652,7 @@ function renderFilteredInvestments() {
         <div style="font-size:11.5px; color:var(--text-muted);">${htmlEscapeText(inv.ledger_name)}</div>
       </td>
       <td><span class="badge-tag">${htmlEscapeText(inv.institution || inv.group_name || "—")}</span></td>
-      <td style="font-family:var(--font-mono); font-size:12.5px;">${htmlEscapeText(inv.account_number || "—")}</td>
+      <td style="font-family:var(--font-mono); font-size:12.5px;">${renderMaskedAccountHtml(inv.account_number)}</td>
       <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:var(--text-main);">
         ₹ ${(inv.principal_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
       </td>
@@ -6930,7 +6964,7 @@ function renderProjectionsMatrix() {
       <td class="proj-col-sno" style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted); font-weight:700;">${item.sno || (idx + 1)}</td>
       <td class="proj-col-title" style="padding-left:12px;">
         <strong style="color:var(--text-main); font-size:13px; display:block;">${htmlEscapeText(item.title)}</strong>
-        ${item.account_number ? `<span style="font-family:var(--font-mono); font-size:11px; color:#6366f1; font-weight:700; display:block;">A/C: ${htmlEscapeText(item.account_number)}</span>` : ''}
+        ${item.account_number ? `<span style="font-family:var(--font-mono); font-size:11px; color:#6366f1; font-weight:700; display:block;">A/C: ${renderMaskedAccountHtml(item.account_number)}</span>` : ''}
         ${item.remarks ? `<span style="font-size:10.5px; color:var(--text-muted); display:block;">${htmlEscapeText(item.remarks)}</span>` : ''}
       </td>
       <td style="text-align:center;">
